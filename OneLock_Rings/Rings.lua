@@ -91,52 +91,63 @@ local function GetSpellCooldownSafe(spellId)
     return 0, 0, 0
 end
 
-local function IsSpellKnownSafe(spellIdOrName)
-    if not spellIdOrName then return false end
+-------------------------------------------------------------------------------
+-- Spell Known & SpellBook Validation Helpers (Interface 16001 / Camelot Engine)
+-------------------------------------------------------------------------------
+local function IsSlotLearnedSpell(slotIndex, spellBank)
+    if not slotIndex or slotIndex <= 0 then return false end
+    local bank = spellBank or (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or 0
 
-    -- A. Numeric Spell ID checks
-    if type(spellIdOrName) == "number" then
-        local spellId = spellIdOrName
-
-        -- 1. Native player spell check (IsPlayerSpell)
-        if _G.IsPlayerSpell then
-            local ok, known = pcall(_G.IsPlayerSpell, spellId)
-            if ok and known ~= nil then return known end
-        end
-
-        -- 2. C_Spell.IsSpellKnown (Camelot / modern engine)
-        if C_Spell and C_Spell.IsSpellKnown then
-            local ok, known = pcall(C_Spell.IsSpellKnown, spellId)
-            if ok and known ~= nil then return known end
-        end
-
-        -- 3. C_SpellBook.IsSpellKnown
-        if C_SpellBook and C_SpellBook.IsSpellKnown then
-            local ok, known = pcall(C_SpellBook.IsSpellKnown, spellId)
-            if ok and known ~= nil then return known end
-        end
-
-        -- 4. C_SpellBook.FindSpellBookSlotForSpell (exclude future spells & offspec)
-        if C_SpellBook and C_SpellBook.FindSpellBookSlotForSpell then
-            local ok, slotIndex = pcall(C_SpellBook.FindSpellBookSlotForSpell, spellId, false, false, false, false)
-            if ok then
-                if slotIndex and slotIndex > 0 then
-                    return true
-                elseif slotIndex == nil then
-                    return false
-                end
+    -- 1. Try modern C_SpellBook.GetSpellBookItemInfo
+    if C_SpellBook and C_SpellBook.GetSpellBookItemInfo then
+        local ok, info = pcall(C_SpellBook.GetSpellBookItemInfo, slotIndex, bank)
+        if ok and info then
+            if info.isOffSpec then return false end
+            local it = info.itemType
+            if it == 1 or it == "SPELL" or (Enum and Enum.SpellBookItemType and it == Enum.SpellBookItemType.Spell) then
+                return true
+            else
+                -- FutureSpell (2), Flyout (4), None (0), etc.
+                return false
             end
-        end
-
-        -- 5. Legacy global IsSpellKnown
-        if _G.IsSpellKnown then
-            local ok, known = pcall(_G.IsSpellKnown, spellId)
-            if ok and known ~= nil then return known end
         end
     end
 
-    -- B. Name-based resolution and spellbook scan
+    -- 2. Try C_SpellBook.GetSpellBookItemType
+    if C_SpellBook and C_SpellBook.GetSpellBookItemType then
+        local ok, itemType = pcall(C_SpellBook.GetSpellBookItemType, slotIndex, bank)
+        if ok and itemType then
+            if C_SpellBook.IsSpellBookItemOffSpec then
+                local okOff, isOff = pcall(C_SpellBook.IsSpellBookItemOffSpec, slotIndex, bank)
+                if okOff and isOff then return false end
+            end
+            if itemType == 1 or itemType == "SPELL" or (Enum and Enum.SpellBookItemType and itemType == Enum.SpellBookItemType.Spell) then
+                return true
+            else
+                return false
+            end
+        end
+    end
+
+    return false
+end
+
+local function IsSpellKnownSafe(spellIdOrName)
+    if not spellIdOrName then return false end
+
+    -- 1. Native C_SpellBook.FindSpellBookSlotForSpell
+    if C_SpellBook and C_SpellBook.FindSpellBookSlotForSpell then
+        local ok, slotIndex, spellBank = pcall(C_SpellBook.FindSpellBookSlotForSpell, spellIdOrName)
+        if ok and slotIndex and slotIndex > 0 then
+            -- MUST verify that this slot is an active learned spell, not a FutureSpell (2)
+            return IsSlotLearnedSpell(slotIndex, spellBank)
+        end
+    end
+
+    -- 2. Target Name & Spell ID resolution for Spellbook Slot Scan
     local targetName = nil
+    local targetId = type(spellIdOrName) == "number" and spellIdOrName or nil
+
     if type(spellIdOrName) == "string" then
         targetName = spellIdOrName
     elseif type(spellIdOrName) == "number" then
@@ -150,66 +161,32 @@ local function IsSpellKnownSafe(spellIdOrName)
         end
     end
 
-    if not targetName or targetName == "" then
-        return false
-    end
-
-    -- Check FindSpellBookSlotForSpell by target name
-    if C_SpellBook and C_SpellBook.FindSpellBookSlotForSpell then
-        local ok, slotIndex = pcall(C_SpellBook.FindSpellBookSlotForSpell, targetName, false, false, false, false)
-        if ok then
-            if slotIndex and slotIndex > 0 then
-                return true
-            elseif slotIndex == nil then
-                return false
-            end
-        end
-    end
-
-    -- Strict manual Spellbook scan (guaranteeing FutureSpell / unlearned spells are rejected)
+    -- 3. Exhaustive Player Spellbook Scan (slots 1..200)
     local bank = (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or 0
     if C_SpellBook then
         for i = 1, 200 do
-            local name = nil
-            local itemType = nil
-            local isOffSpec = false
+            local matched = false
 
+            -- Check slot info (modern 11.0+ engine)
             if C_SpellBook.GetSpellBookItemInfo then
                 local ok, info = pcall(C_SpellBook.GetSpellBookItemInfo, i, bank)
                 if ok and info then
-                    name = info.name
-                    itemType = info.itemType
-                    isOffSpec = info.isOffSpec
-                end
-            end
-
-            if not name and C_SpellBook.GetSpellBookItemName then
-                local okN, n = pcall(C_SpellBook.GetSpellBookItemName, i, bank)
-                if okN then name = n end
-                if C_SpellBook.GetSpellBookItemType then
-                    local okT, t = pcall(C_SpellBook.GetSpellBookItemType, i, bank)
-                    if okT then itemType = t end
-                end
-                if C_SpellBook.IsSpellBookItemOffSpec then
-                    local okO, o = pcall(C_SpellBook.IsSpellBookItemOffSpec, i, bank)
-                    if okO then isOffSpec = o end
-                end
-            end
-
-            if name and name == targetName then
-                if isOffSpec then
-                    return false
-                end
-                -- Strictly verify itemType:
-                -- 1 / "SPELL" / Enum.SpellBookItemType.Spell is learned
-                -- 2 / "FUTURESPELL" / Enum.SpellBookItemType.FutureSpell is unlearned!
-                if itemType ~= nil then
-                    if itemType == 1 or itemType == "SPELL" or (Enum and Enum.SpellBookItemType and itemType == Enum.SpellBookItemType.Spell) then
-                        return true
-                    else
-                        return false
+                    if (targetId and info.spellID == targetId) or (targetName and info.name == targetName) then
+                        matched = true
                     end
                 end
+            end
+
+            -- Check slot name (fallback)
+            if not matched and targetName and C_SpellBook.GetSpellBookItemName then
+                local okN, n = pcall(C_SpellBook.GetSpellBookItemName, i, bank)
+                if okN and n == targetName then
+                    matched = true
+                end
+            end
+
+            if matched then
+                return IsSlotLearnedSpell(i, bank)
             end
         end
     end
@@ -334,28 +311,18 @@ local function CreateCircularSecureButton(parent, name, size, isCenter)
     highlight:SetBlendMode("ADD")
     btn.highlight = highlight
 
-    -- Outer border rim: clean, concentric, thin circular metallic ring
+    -- Outer border rim: clean, concentric, thin circular metallic ring (OVERLAY sub-layer 1)
     local border = btn:CreateTexture(nil, "OVERLAY", nil, 1)
     border:SetAllPoints(btn)
     border:SetTexture(RING_TEXTURE)
     border:SetVertexColor(0.85, 0.65, 1.0, 0.9)
     btn.border = border
 
-    -- Count Overlay Frame to guarantee fontstring is in HIGH strata above all button elements
-    local overlayFrame = CreateFrame("Frame", nil, btn)
-    overlayFrame:SetAllPoints(btn)
-    overlayFrame:SetFrameStrata("HIGH")
-    overlayFrame:SetFrameLevel(btn:GetFrameLevel() + 30)
-    btn.overlayFrame = overlayFrame
-
-    -- Count FontString (Centered on each button with high contrast outline & shadow)
-    local count = overlayFrame:CreateFontString(nil, "OVERLAY")
-    count:SetFontObject(isCenter and "NumberFontNormalHuge" or "NumberFontNormalLarge")
-    local fontFile, fontHeight = count:GetFont()
-    if fontFile then
-        count:SetFont(fontFile, isCenter and 18 or 13, "OUTLINE")
-    end
-    count:SetPoint("CENTER", overlayFrame, "CENTER", 0, 0)
+    -- Count FontString (Centered on each button with high contrast shadow)
+    -- Created directly on btn at draw layer OVERLAY sub-layer 7 (guaranteed on top of border at sub-layer 1)
+    local count = btn:CreateFontString(nil, "OVERLAY", isCenter and "GameFontNormalHuge" or "GameFontNormalLarge")
+    count:SetDrawLayer("OVERLAY", 7)
+    count:SetPoint("CENTER", btn, "CENTER", 0, 0)
     count:SetShadowOffset(1, -1)
     count:SetShadowColor(0, 0, 0, 1)
     btn.countText = count
@@ -847,6 +814,9 @@ function Rings:ApplySettings()
             btn:SetPoint("CENTER", demonsAnchor, "CENTER", pt[1], pt[2])
         end
     end
+
+    self:UpdateStones()
+    self:UpdateDemons()
 end
 
 function Rings:ToggleLock()

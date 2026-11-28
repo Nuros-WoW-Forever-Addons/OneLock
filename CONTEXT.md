@@ -213,6 +213,18 @@ When picking up development on this addon:
 
 ## ✅ Recent Completed Work (Latest Spins)
 
+### Spin 0.1.18 (Fix Count Font Rendering & Slot-Validated Spell Detection)
+- **Direct Button Count FontString (`Rings.lua`)**:
+  - Replaced decoupled `overlayFrame` and fragile `GetFont()`/`SetFont()` runtime manipulation with direct native `btn:CreateFontString(nil, "OVERLAY", ...)` on draw layer `OVERLAY` sub-layer 7.
+  - Sits cleanly above the metallic border ring (`OVERLAY` sub-layer 1) and cooldown spiral with native drop shadows.
+  - Restored prominent centered count numbers on the center Soul Shard core (inventory count) and satellite stones (`"1"` when available, `"0"` when depleted).
+- **Slot-Validated Learned Spell Filtering (`Rings.lua`)**:
+  - Implemented `IsSlotLearnedSpell(slotIndex, bank)`: inspects `C_SpellBook.GetSpellBookItemInfo` and `C_SpellBook.GetSpellBookItemType` to strictly check for active learned spell (`Enum.SpellBookItemType.Spell == 1`).
+  - `IsSpellKnownSafe` now routes `FindSpellBookSlotForSpell` results through `IsSlotLearnedSpell`, rejecting any slot mapped to `FutureSpell (2)`, `Flyout (4)`, or `isOffSpec`.
+  - Unlearned abilities (Summon Felhunter, Ritual of Summoning, Create Firestone, Create Spellstone) now evaluate to `false` and remain hidden on low-level warlocks.
+- **Immediate State Refresh on Settings Change (`Rings.lua`)**:
+  - Added `self:UpdateStones()` and `self:UpdateDemons()` invocations to `ApplySettings()`, ensuring counts and visibility refresh immediately when toggling options or moving frames.
+
 ### Spin 0.1.17 (Icon Insets, Robust Spell Known Validation, High-Strata Count Overlays)
 - **Recessed Inset Icon Layout (`Rings.lua`)**:
   - Inset icon and mask elements inside the button frame (5px padding on center 48px core, 3.5px on satellite 34px buttons) while keeping `border:SetAllPoints(btn)`.
