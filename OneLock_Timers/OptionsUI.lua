@@ -1144,7 +1144,7 @@ function ns.ShowStandaloneUI()
 
         f:SetScript("OnHide", function()
             if ns.UpdateGridOverlay then
-                ns:UpdateGridOverlay()
+                ns:UpdateGridOverlay(true)
             end
         end)
 

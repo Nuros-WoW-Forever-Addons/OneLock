@@ -109,20 +109,20 @@ local gridFrame = nil
 
 function ns:IsOptionsUIVisible()
     local win = _G["OneLockOptionsFrame"]
-    if win and win:IsVisible() then
+    if win and win:IsShown() and win:IsVisible() then
         return true
     end
     local blizz = _G["OneLockBlizzardOptionsPanel"]
-    if blizz and blizz:IsVisible() then
+    if blizz and blizz:IsShown() and blizz:IsVisible() then
         return true
     end
     return false
 end
 
-function ns:UpdateGridOverlay()
+function ns:UpdateGridOverlay(forceHide)
     if not ns.db then return end
 
-    if not ns.db.showGrid or not self:IsOptionsUIVisible() then
+    if forceHide or not ns.db.showGrid or not self:IsOptionsUIVisible() then
         if gridFrame then
             gridFrame:Hide()
         end
@@ -154,6 +154,20 @@ function ns:UpdateGridOverlay()
     local halfW = uWidth / 2
     local halfH = uHeight / 2
 
+    local function ConfigureLine(line, isCenter)
+        if line.SetSnapToPixelGrid then
+            line:SetSnapToPixelGrid(false)
+        end
+        if line.SetTexelSnappingBias then
+            line:SetTexelSnappingBias(0)
+        end
+        if isCenter then
+            line:SetColorTexture(0, 0.9, 1, 0.65)
+        else
+            line:SetColorTexture(1, 1, 1, 0.16)
+        end
+    end
+
     -- Vertical Grid Lines (centered on UIParent)
     local maxCols = math.floor(halfW / step)
     for col = -maxCols, maxCols do
@@ -169,13 +183,8 @@ function ns:UpdateGridOverlay()
         line:ClearAllPoints()
         line:SetPoint("TOP", gridFrame, "TOP", offset, 0)
         line:SetPoint("BOTTOM", gridFrame, "BOTTOM", offset, 0)
-        line:SetWidth(isCenter and 2 or 1)
-
-        if isCenter then
-            line:SetColorTexture(0, 0.9, 1, 0.6)
-        else
-            line:SetColorTexture(1, 1, 1, 0.14)
-        end
+        line:SetWidth(isCenter and 2 or 1.25)
+        ConfigureLine(line, isCenter)
         line:Show()
     end
 
@@ -194,13 +203,8 @@ function ns:UpdateGridOverlay()
         line:ClearAllPoints()
         line:SetPoint("LEFT", gridFrame, "LEFT", 0, offset)
         line:SetPoint("RIGHT", gridFrame, "RIGHT", 0, offset)
-        line:SetHeight(isCenter and 2 or 1)
-
-        if isCenter then
-            line:SetColorTexture(0, 0.9, 1, 0.6)
-        else
-            line:SetColorTexture(1, 1, 1, 0.14)
-        end
+        line:SetHeight(isCenter and 2 or 1.25)
+        ConfigureLine(line, isCenter)
         line:Show()
     end
 end
@@ -210,17 +214,41 @@ function ns:SnapAnchorToGrid(anchor)
     if ns.db and ns.db.snapToGrid then
         local gSize = ns.db.gridSize or 20
         if gSize > 0 then
-            local cx, cy = anchor:GetCenter()
+            -- Snap using the visible frame's TOPLEFT corner in UIParent coordinates
+            local targetFrame = (anchor.shadowBox and anchor.shadowBox:IsShown()) and anchor.shadowBox or anchor
+            local uiScale = UIParent:GetEffectiveScale() or 1
+            local targetScale = (targetFrame:GetEffectiveScale() or uiScale) / uiScale
+            local anchorScale = (anchor:GetEffectiveScale() or uiScale) / uiScale
+
+            local left = targetFrame:GetLeft()
+            local top = targetFrame:GetTop()
+            local acx, acy = anchor:GetCenter()
+
             local uWidth = UIParent:GetWidth() or (GetScreenWidth and GetScreenWidth()) or 1024
             local uHeight = UIParent:GetHeight() or (GetScreenHeight and GetScreenHeight()) or 768
-            if cx and cy then
-                local dx = cx - (uWidth / 2)
-                local dy = cy - (uHeight / 2)
-                local snappedX = math.floor((dx / gSize) + 0.5) * gSize
-                local snappedY = math.floor((dy / gSize) + 0.5) * gSize
+            local uCenterX = uWidth / 2
+            local uCenterY = uHeight / 2
+
+            if left and top and acx and acy then
+                local leftUI = left * targetScale
+                local topUI = top * targetScale
+                local acxUI = acx * anchorScale
+                local acyUI = acy * anchorScale
+
+                local dx = leftUI - uCenterX
+                local dy = topUI - uCenterY
+                local snappedLeftUI = uCenterX + math.floor((dx / gSize) + 0.5) * gSize
+                local snappedTopUI = uCenterY + math.floor((dy / gSize) + 0.5) * gSize
+
+                local shiftX = snappedLeftUI - leftUI
+                local shiftY = snappedTopUI - topUI
+
+                local finalX = ((acxUI + shiftX) - uCenterX) / anchorScale
+                local finalY = ((acyUI + shiftY) - uCenterY) / anchorScale
+
                 anchor:ClearAllPoints()
-                anchor:SetPoint("CENTER", UIParent, "CENTER", snappedX, snappedY)
-                return "CENTER", "CENTER", snappedX, snappedY
+                anchor:SetPoint("CENTER", UIParent, "CENTER", finalX, finalY)
+                return "CENTER", "CENTER", finalX, finalY
             end
         end
     end
