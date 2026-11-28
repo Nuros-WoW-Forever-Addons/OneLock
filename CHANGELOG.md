@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Eye of Kilrogg & 5-Button Demon Ring Arc (`OneLock_Rings/Rings.lua`)**:
+  - Added *Eye of Kilrogg* at 9 o'clock and rearranged the Demon Summoning Radial Ring across a 5-point arc: *Eye of Kilrogg* (9), *Imp* (10–11), *Voidwalker* (12), *Succubus/Incubus* (1–2), and *Felhunter* (3).
+- **Shared Succubus / Incubus Button & Default Option (`OneLock_Rings/Core.lua`, `Rings.lua`, `OneLock_Timers/OptionsUI.lua`)**:
+  - Added a **Default Succubus / Incubus** toggle in `/ol` under **OneLock: Rings**.
+  - Displays the selected default demon's icon and summons it on Left-Click, while Right-Click summons the alternate demon (when both are learned), with a dynamic mouseover tooltip.
+
+### Added
 - **General Alignment Grid & Snap-to-Grid (`OneLock_Timers/Core.lua`, `OptionsUI.lua`)**:
   - Added a **OneLock: General (Alignment Grid)** section at the top of `/ol` with **Show Grid**, **Grid Size** (`10–100 px`), and **Snap to Grid** controls.
   - Renders a centered screen alignment grid with cyan center crosshairs while Options is open, and magnetically snaps Timers, Proc Alerts, Soulstone Tracker, and Radial Rings on drag-stop when **Snap to Grid** is enabled.

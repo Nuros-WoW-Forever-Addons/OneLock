@@ -940,6 +940,34 @@ local function PopulateControls(content, isStandalone)
     table.insert(refreshables, cbDemonsRing)
     curY = curY - 30
 
+    -- Default Succubus / Incubus Selector
+    local sayaadRow = CreateFrame("Frame", nil, content)
+    sayaadRow:SetSize(460, 26)
+    local sayaadLabel = sayaadRow:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    sayaadLabel:SetPoint("LEFT", sayaadRow, "LEFT", 0, 0)
+    sayaadLabel:SetText("Default Succubus / Incubus:")
+
+    local btnSayaadDefault = CreateButton(sayaadRow, "Succubus (Left-Click)", 160, 22, function(self)
+        if not _G.OneLockRingsDB then return end
+        local cur = _G.OneLockRingsDB.defaultSayaad or "SUCCUBUS"
+        _G.OneLockRingsDB.defaultSayaad = (cur == "SUCCUBUS") and "INCUBUS" or "SUCCUBUS"
+        self:GetParent():Refresh()
+        if _G.OneLock_Rings and _G.OneLock_Rings.Rings and _G.OneLock_Rings.Rings.ApplySettings then
+            _G.OneLock_Rings.Rings:ApplySettings()
+        end
+    end)
+    btnSayaadDefault:SetPoint("LEFT", sayaadLabel, "RIGHT", 12, 0)
+
+    sayaadRow.Refresh = function()
+        local isInc = (_G.OneLockRingsDB and _G.OneLockRingsDB.defaultSayaad == "INCUBUS")
+        btnSayaadDefault:SetText(isInc and "Incubus (Left-Click)" or "Succubus (Left-Click)")
+    end
+    sayaadRow:SetScript("OnShow", sayaadRow.Refresh)
+    sayaadRow:Refresh()
+    sayaadRow:SetPoint("TOPLEFT", content, "TOPLEFT", 6, curY)
+    table.insert(refreshables, sayaadRow)
+    curY = curY - 30
+
     -- Steppers: Stones Ring Scale, Demons Ring Scale, Ring Radius
     local stepStonesScale = CreateStepper(content, "Stones Ring Scale:", 0.6, 2.0, 0.05,
         function() return (_G.OneLockRingsDB and _G.OneLockRingsDB.stonesScale) or 1.0 end,

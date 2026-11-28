@@ -213,6 +213,18 @@ When picking up development on this addon:
 
 ## ✅ Recent Completed Work (Latest Spins)
 
+### Spin 0.1.23 (Eye of Kilrogg, 5-Button Demon Arc & Shared Succubus/Incubus Button)
+- **Expanded Demon Summoning Radial Ring (`OneLock_Rings/Rings.lua`, `Core.lua`)**:
+  - Updated Demon Ring arc to 5 evenly spaced 45° clock positions around center *Ritual of Summoning*:
+    - **9 o'clock ($180^\circ$)**: *Eye of Kilrogg* (126)
+    - **10–11 o'clock ($135^\circ$)**: *Summon Imp* (688)
+    - **12 o'clock ($90^\circ$)**: *Summon Voidwalker* (697)
+    - **1–2 o'clock ($45^\circ$)**: Shared *Summon Succubus* (712) / *Summon Incubus* (713) button
+    - **3 o'clock ($0^\circ$)**: *Summon Felhunter* (691)
+- **Shared Succubus / Incubus Button & Default Option (`OneLock_Rings/Core.lua`, `Rings.lua`, `OneLock_Timers/OptionsUI.lua`)**:
+  - Added `defaultSayaad` (`"SUCCUBUS"` or `"INCUBUS"`) to `OneLockRingsDB` and a toggle button in `/ol` under **OneLock: Rings**.
+  - When both are learned, the default demon's icon is displayed and summoned via Left-Click, while Right-Click summons the alternate demon; tooltip dynamically displays both Left-Click and Right-Click bindings.
+
 ### Spin 0.1.22 (General Alignment Grid & Snap-to-Grid)
 - **Alignment Grid Overlay & Snapping (`OneLock_Timers/Core.lua`, `OptionsUI.lua`)**:
   - Added `showGrid`, `snapToGrid`, and `gridSize` (10–100 px, default 20 px) to `OneLockTimersDB`.

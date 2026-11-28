@@ -16,10 +16,12 @@ local SOULSTONES   = { 5232, 16892, 16893, 16895, 16896, 22116 }
 local SPELLSTONES  = { 5522, 13602, 13603, 22105 }
 local FIRESTONES   = { 1254, 16952, 16953, 16954, 22111 }
 
+local SPELL_EYE_OF_KILROGG   = 126    -- Eye of Kilrogg
 local SPELL_SUMMON_RITUAL    = 698    -- Ritual of Summoning
 local SPELL_SUMMON_IMP       = 688    -- Summon Imp
 local SPELL_SUMMON_VOIDWALKER= 697    -- Summon Voidwalker
 local SPELL_SUMMON_SUCCUBUS  = 712    -- Summon Succubus
+local SPELL_SUMMON_INCUBUS   = 713    -- Summon Incubus
 local SPELL_SUMMON_FELHUNTER = 691    -- Summon Felhunter
 
 local backdropTemplate = BackdropTemplateMixin and "BackdropTemplate" or nil
@@ -672,10 +674,27 @@ local function CreateDemonsRing()
 
     -- Clock positioning: Radius R
     local R = db.radius or 50
+    local SQRT2_OVER_2 = 0.7071067811865475
 
-    -- 9 o'clock: Summon Imp (x = -R, y = 0)
+    -- 9 o'clock: Eye of Kilrogg (x = -R, y = 0)
+    local btnEye = CreateCircularSecureButton(anchor, "OneLock_RingEyeOfKilrogg", 34, false)
+    btnEye:SetPoint("CENTER", anchor, "CENTER", -R, 0)
+    btnEye.icon:SetTexture(GetSpellTextureSafe(SPELL_EYE_OF_KILROGG))
+    btnEye:SetAttribute("type", "spell")
+    btnEye:SetAttribute("spell", "Eye of Kilrogg")
+    btnEye.spellId = SPELL_EYE_OF_KILROGG
+    btnEye:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("|cff9966ffEye of Kilrogg|r", 1, 1, 1)
+        GameTooltip:AddLine("Click to summon an Eye of Kilrogg scout.", 0.9, 0.9, 0.9)
+        GameTooltip:Show()
+    end)
+    btnEye:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    demonsButtons.eye = btnEye
+
+    -- 10:30 o'clock (between 10-11): Summon Imp (x = -R * 0.7071, y = R * 0.7071)
     local btnImp = CreateCircularSecureButton(anchor, "OneLock_RingImp", 34, false)
-    btnImp:SetPoint("CENTER", anchor, "CENTER", -R, 0)
+    btnImp:SetPoint("CENTER", anchor, "CENTER", -R * SQRT2_OVER_2, R * SQRT2_OVER_2)
     btnImp.icon:SetTexture(GetSpellTextureSafe(SPELL_SUMMON_IMP))
     btnImp:SetAttribute("type", "spell")
     btnImp:SetAttribute("spell", "Summon Imp")
@@ -689,9 +708,9 @@ local function CreateDemonsRing()
     btnImp:SetScript("OnLeave", function() GameTooltip:Hide() end)
     demonsButtons.imp = btnImp
 
-    -- 11 o'clock: Summon Voidwalker (x = -R * 0.5, y = R * 0.866)
+    -- 12 o'clock: Summon Voidwalker (x = 0, y = R)
     local btnVW = CreateCircularSecureButton(anchor, "OneLock_RingVoidwalker", 34, false)
-    btnVW:SetPoint("CENTER", anchor, "CENTER", -R * 0.5, R * 0.866)
+    btnVW:SetPoint("CENTER", anchor, "CENTER", 0, R)
     btnVW.icon:SetTexture(GetSpellTextureSafe(SPELL_SUMMON_VOIDWALKER))
     btnVW:SetAttribute("type", "spell")
     btnVW:SetAttribute("spell", "Summon Voidwalker")
@@ -705,21 +724,37 @@ local function CreateDemonsRing()
     btnVW:SetScript("OnLeave", function() GameTooltip:Hide() end)
     demonsButtons.vw = btnVW
 
-    -- 1 o'clock: Summon Succubus (x = R * 0.5, y = R * 0.866)
-    local btnSucc = CreateCircularSecureButton(anchor, "OneLock_RingSuccubus", 34, false)
-    btnSucc:SetPoint("CENTER", anchor, "CENTER", R * 0.5, R * 0.866)
-    btnSucc.icon:SetTexture(GetSpellTextureSafe(SPELL_SUMMON_SUCCUBUS))
-    btnSucc:SetAttribute("type", "spell")
-    btnSucc:SetAttribute("spell", "Summon Succubus")
-    btnSucc.spellId = SPELL_SUMMON_SUCCUBUS
-    btnSucc:SetScript("OnEnter", function(self)
+    -- 1:30 o'clock (between 1-2): Shared Succubus / Incubus (x = R * 0.7071, y = R * 0.7071)
+    local btnSayaad = CreateCircularSecureButton(anchor, "OneLock_RingSuccubus", 34, false)
+    btnSayaad:SetPoint("CENTER", anchor, "CENTER", R * SQRT2_OVER_2, R * SQRT2_OVER_2)
+    btnSayaad.icon:SetTexture(GetSpellTextureSafe(SPELL_SUMMON_SUCCUBUS))
+    btnSayaad:SetAttribute("type1", "spell")
+    btnSayaad:SetAttribute("spell1", "Summon Succubus")
+    btnSayaad:SetAttribute("type2", "spell")
+    btnSayaad:SetAttribute("spell2", "Summon Incubus")
+    btnSayaad.spellId = SPELL_SUMMON_SUCCUBUS
+    btnSayaad.sayaadMode = "ONLY_SUCC"
+    btnSayaad:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("|cff9966ffSummon Succubus|r", 1, 1, 1)
-        GameTooltip:AddLine("Click to summon your Succubus demon companion.", 0.9, 0.9, 0.9)
+        if self.sayaadMode == "BOTH_SUCC" then
+            GameTooltip:AddLine("|cff9966ffSummon Succubus / Incubus|r", 1, 1, 1)
+            GameTooltip:AddLine("|cffffd100Left-Click:|r Summon Succubus (Default)", 0.9, 0.9, 0.9)
+            GameTooltip:AddLine("|cffffd100Right-Click:|r Summon Incubus", 0.9, 0.9, 0.9)
+        elseif self.sayaadMode == "BOTH_INC" then
+            GameTooltip:AddLine("|cff9966ffSummon Incubus / Succubus|r", 1, 1, 1)
+            GameTooltip:AddLine("|cffffd100Left-Click:|r Summon Incubus (Default)", 0.9, 0.9, 0.9)
+            GameTooltip:AddLine("|cffffd100Right-Click:|r Summon Succubus", 0.9, 0.9, 0.9)
+        elseif self.sayaadMode == "ONLY_INC" then
+            GameTooltip:AddLine("|cff9966ffSummon Incubus|r", 1, 1, 1)
+            GameTooltip:AddLine("Click to summon your Incubus demon companion.", 0.9, 0.9, 0.9)
+        else
+            GameTooltip:AddLine("|cff9966ffSummon Succubus|r", 1, 1, 1)
+            GameTooltip:AddLine("Click to summon your Succubus demon companion.", 0.9, 0.9, 0.9)
+        end
         GameTooltip:Show()
     end)
-    btnSucc:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    demonsButtons.succ = btnSucc
+    btnSayaad:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    demonsButtons.sayaad = btnSayaad
 
     -- 3 o'clock: Summon Felhunter (x = R, y = 0)
     local btnFel = CreateCircularSecureButton(anchor, "OneLock_RingFelhunter", 34, false)
@@ -855,22 +890,83 @@ function Rings:UpdateStones()
 end
 
 function Rings:UpdateDemons()
+    local br, bg, bb, ba = GetColor("colorBorderNormal", 0.75, 0.35, 1.00, 0.95)
+    local inCombat = InCombatLockdown and InCombatLockdown()
+
+    -- Shared Succubus / Incubus state update
+    local sayaadBtn = demonsButtons.sayaad
+    if sayaadBtn then
+        local succKnown = IsSpellKnownSafe(SPELL_SUMMON_SUCCUBUS) or IsSpellKnownSafe("Summon Succubus")
+        local incKnown = IsSpellKnownSafe(SPELL_SUMMON_INCUBUS) or IsSpellKnownSafe("Summon Incubus")
+
+        if not succKnown and not incKnown then
+            if not inCombat then sayaadBtn:Hide() end
+        else
+            if not inCombat then sayaadBtn:Show() end
+            local preferIncubus = (ns.db and ns.db.defaultSayaad == "INCUBUS")
+
+            if succKnown and incKnown then
+                if preferIncubus then
+                    sayaadBtn.spellId = SPELL_SUMMON_INCUBUS
+                    sayaadBtn.sayaadMode = "BOTH_INC"
+                    sayaadBtn.icon:SetTexture(GetSpellTextureSafe(SPELL_SUMMON_INCUBUS))
+                    if not inCombat then
+                        sayaadBtn:SetAttribute("type1", "spell")
+                        sayaadBtn:SetAttribute("spell1", "Summon Incubus")
+                        sayaadBtn:SetAttribute("type2", "spell")
+                        sayaadBtn:SetAttribute("spell2", "Summon Succubus")
+                    end
+                else
+                    sayaadBtn.spellId = SPELL_SUMMON_SUCCUBUS
+                    sayaadBtn.sayaadMode = "BOTH_SUCC"
+                    sayaadBtn.icon:SetTexture(GetSpellTextureSafe(SPELL_SUMMON_SUCCUBUS))
+                    if not inCombat then
+                        sayaadBtn:SetAttribute("type1", "spell")
+                        sayaadBtn:SetAttribute("spell1", "Summon Succubus")
+                        sayaadBtn:SetAttribute("type2", "spell")
+                        sayaadBtn:SetAttribute("spell2", "Summon Incubus")
+                    end
+                end
+            elseif incKnown then
+                sayaadBtn.spellId = SPELL_SUMMON_INCUBUS
+                sayaadBtn.sayaadMode = "ONLY_INC"
+                sayaadBtn.icon:SetTexture(GetSpellTextureSafe(SPELL_SUMMON_INCUBUS))
+                if not inCombat then
+                    sayaadBtn:SetAttribute("type1", "spell")
+                    sayaadBtn:SetAttribute("spell1", "Summon Incubus")
+                    sayaadBtn:SetAttribute("type2", nil)
+                    sayaadBtn:SetAttribute("spell2", nil)
+                end
+            else
+                sayaadBtn.spellId = SPELL_SUMMON_SUCCUBUS
+                sayaadBtn.sayaadMode = "ONLY_SUCC"
+                sayaadBtn.icon:SetTexture(GetSpellTextureSafe(SPELL_SUMMON_SUCCUBUS))
+                if not inCombat then
+                    sayaadBtn:SetAttribute("type1", "spell")
+                    sayaadBtn:SetAttribute("spell1", "Summon Succubus")
+                    sayaadBtn:SetAttribute("type2", nil)
+                    sayaadBtn:SetAttribute("spell2", nil)
+                end
+            end
+        end
+    end
+
     local spells = {
         demonsButtons.center,
+        demonsButtons.eye,
         demonsButtons.imp,
         demonsButtons.vw,
-        demonsButtons.succ,
+        demonsButtons.sayaad,
         demonsButtons.fel,
     }
 
-    local br, bg, bb, ba = GetColor("colorBorderNormal", 0.75, 0.35, 1.00, 0.95)
     for _, btn in ipairs(spells) do
         if btn and btn.spellId then
-            local isKnown = IsSpellKnownSafe(btn.spellId)
+            local isKnown = (btn == sayaadBtn and btn:IsShown()) or IsSpellKnownSafe(btn.spellId)
             if not isKnown then
-                btn:Hide()
+                if not inCombat then btn:Hide() end
             else
-                btn:Show()
+                if not inCombat then btn:Show() end
                 if btn.border then
                     btn.border:SetVertexColor(br, bg, bb, ba)
                 end
@@ -948,17 +1044,28 @@ function Rings:ApplySettings()
         end
     end
 
-    local hourToDemon = {
-        [9]  = demonsButtons.imp,
-        [11] = demonsButtons.vw,
-        [1]  = demonsButtons.succ,
-        [3]  = demonsButtons.fel,
+    local SQRT2_OVER_2 = 0.7071067811865475
+    local coordsDemons = {
+        [9]   = { -R, 0 },
+        [105] = { -R * SQRT2_OVER_2, R * SQRT2_OVER_2 },
+        [12]  = {  0, R },
+        [15]  = {  R * SQRT2_OVER_2, R * SQRT2_OVER_2 },
+        [3]   = {  R, 0 }
     }
-    for hour, btn in pairs(hourToDemon) do
-        local pt = coords[hour]
-        if btn and pt and demonsAnchor then
-            btn:ClearAllPoints()
-            btn:SetPoint("CENTER", demonsAnchor, "CENTER", pt[1], pt[2])
+    local hourToDemon = {
+        [9]   = demonsButtons.eye,
+        [105] = demonsButtons.imp,
+        [12]  = demonsButtons.vw,
+        [15]  = demonsButtons.sayaad,
+        [3]   = demonsButtons.fel,
+    }
+    if not (InCombatLockdown and InCombatLockdown()) then
+        for hour, btn in pairs(hourToDemon) do
+            local pt = coordsDemons[hour]
+            if btn and pt and demonsAnchor then
+                btn:ClearAllPoints()
+                btn:SetPoint("CENTER", demonsAnchor, "CENTER", pt[1], pt[2])
+            end
         end
     end
 
