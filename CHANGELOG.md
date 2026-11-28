@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Demon Summon Flyout Detection (`OneLock_Rings/Rings.lua`)**:
+  - Added `IsFlyoutSpellKnown()` using `GetFlyoutInfo` and `GetFlyoutSlotInfo` to detect learned demon summons (*Imp*, *Voidwalker*, *Succubus*) inside the Warlock *Summon Demon* spellbook flyout while keeping unlearned summons (*Felhunter*) hidden.
+- **High-Contrast Shard & Stone Count Colors (`OneLock_Rings/Rings.lua`)**:
+  - **Soul Shard Core**: Yellow when exceeding the shard cap; Green when at or below the cap.
+  - **Satellite Stones**: White when 1 or more stones are in bags; Red when count is `0`.
+
+### Fixed
 - **Direct Button Count FontString (`OneLock_Rings/Rings.lua`)**:
   - Replaced decoupled `overlayFrame` and fragile `GetFont()`/`SetFont()` runtime manipulation with direct native `btn:CreateFontString(nil, "OVERLAY", ...)` on draw layer `OVERLAY` sub-layer 7.
   - Sits cleanly above the metallic border ring (`OVERLAY` sub-layer 1) and cooldown spiral with native drop shadows.

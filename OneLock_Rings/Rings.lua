@@ -94,7 +94,28 @@ end
 -------------------------------------------------------------------------------
 -- Spell Known & SpellBook Validation Helpers (Interface 16001 / Camelot Engine)
 -------------------------------------------------------------------------------
-local function IsSlotLearnedSpell(slotIndex, spellBank)
+local function IsFlyoutSpellKnown(flyoutID, targetId, targetName)
+    if not flyoutID or not _G.GetFlyoutInfo or not _G.GetFlyoutSlotInfo then
+        return nil
+    end
+    local okInfo, _, _, numSlots, isFlyoutKnown = pcall(_G.GetFlyoutInfo, flyoutID)
+    if not okInfo or not isFlyoutKnown or not numSlots or numSlots <= 0 then
+        return nil
+    end
+    for j = 1, numSlots do
+        local okSlot, flySpellID, overrideSpellID, flyIsKnown, flySpellName = pcall(_G.GetFlyoutSlotInfo, flyoutID, j)
+        if okSlot then
+            local matchesId = targetId and (flySpellID == targetId or overrideSpellID == targetId)
+            local matchesName = targetName and flySpellName and (flySpellName == targetName)
+            if matchesId or matchesName then
+                return flyIsKnown == true
+            end
+        end
+    end
+    return nil
+end
+
+local function IsSlotLearnedSpell(slotIndex, spellBank, targetId, targetName)
     if not slotIndex or slotIndex <= 0 then return false end
     local bank = spellBank or (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or 0
 
@@ -106,8 +127,14 @@ local function IsSlotLearnedSpell(slotIndex, spellBank)
             local it = info.itemType
             if it == 1 or it == "SPELL" or (Enum and Enum.SpellBookItemType and it == Enum.SpellBookItemType.Spell) then
                 return true
+            elseif it == 4 or it == "FLYOUT" or (Enum and Enum.SpellBookItemType and it == Enum.SpellBookItemType.Flyout) then
+                if info.actionID then
+                    local flyKnown = IsFlyoutSpellKnown(info.actionID, targetId, targetName)
+                    if flyKnown ~= nil then return flyKnown end
+                end
+                return false
             else
-                -- FutureSpell (2), Flyout (4), None (0), etc.
+                -- FutureSpell (2), None (0), etc.
                 return false
             end
         end
@@ -115,7 +142,7 @@ local function IsSlotLearnedSpell(slotIndex, spellBank)
 
     -- 2. Try C_SpellBook.GetSpellBookItemType
     if C_SpellBook and C_SpellBook.GetSpellBookItemType then
-        local ok, itemType = pcall(C_SpellBook.GetSpellBookItemType, slotIndex, bank)
+        local ok, itemType, actionID = pcall(C_SpellBook.GetSpellBookItemType, slotIndex, bank)
         if ok and itemType then
             if C_SpellBook.IsSpellBookItemOffSpec then
                 local okOff, isOff = pcall(C_SpellBook.IsSpellBookItemOffSpec, slotIndex, bank)
@@ -123,6 +150,12 @@ local function IsSlotLearnedSpell(slotIndex, spellBank)
             end
             if itemType == 1 or itemType == "SPELL" or (Enum and Enum.SpellBookItemType and itemType == Enum.SpellBookItemType.Spell) then
                 return true
+            elseif itemType == 4 or itemType == "FLYOUT" or (Enum and Enum.SpellBookItemType and itemType == Enum.SpellBookItemType.Flyout) then
+                if actionID then
+                    local flyKnown = IsFlyoutSpellKnown(actionID, targetId, targetName)
+                    if flyKnown ~= nil then return flyKnown end
+                end
+                return false
             else
                 return false
             end
@@ -135,16 +168,7 @@ end
 local function IsSpellKnownSafe(spellIdOrName)
     if not spellIdOrName then return false end
 
-    -- 1. Native C_SpellBook.FindSpellBookSlotForSpell
-    if C_SpellBook and C_SpellBook.FindSpellBookSlotForSpell then
-        local ok, slotIndex, spellBank = pcall(C_SpellBook.FindSpellBookSlotForSpell, spellIdOrName)
-        if ok and slotIndex and slotIndex > 0 then
-            -- MUST verify that this slot is an active learned spell, not a FutureSpell (2)
-            return IsSlotLearnedSpell(slotIndex, spellBank)
-        end
-    end
-
-    -- 2. Target Name & Spell ID resolution for Spellbook Slot Scan
+    -- 1. Target Name & Spell ID resolution
     local targetName = nil
     local targetId = type(spellIdOrName) == "number" and spellIdOrName or nil
 
@@ -155,29 +179,38 @@ local function IsSpellKnownSafe(spellIdOrName)
             local ok, name = pcall(C_Spell.GetSpellName, spellIdOrName)
             if ok and name then targetName = name end
         end
-        if not targetName and _G.GetSpellInfo then
-            local ok, name = pcall(_G.GetSpellInfo, spellIdOrName)
-            if ok and name then targetName = name end
+    end
+
+    -- 2. Native C_SpellBook.FindSpellBookSlotForSpell
+    if C_SpellBook and C_SpellBook.FindSpellBookSlotForSpell then
+        local ok, slotIndex, spellBank = pcall(C_SpellBook.FindSpellBookSlotForSpell, spellIdOrName)
+        if ok and slotIndex and slotIndex > 0 then
+            -- Verify slot is an active learned spell (or known inside a flyout), not a FutureSpell (2)
+            return IsSlotLearnedSpell(slotIndex, spellBank, targetId, targetName)
         end
     end
 
-    -- 3. Exhaustive Player Spellbook Scan (slots 1..200)
+    -- 3. Exhaustive Player Spellbook Scan (slots 1..200, including Flyout menus like Summon Demon)
     local bank = (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or 0
     if C_SpellBook then
         for i = 1, 200 do
             local matched = false
+            local itemType = nil
+            local actionID = nil
+            local isOffSpec = false
 
-            -- Check slot info (modern 11.0+ engine)
             if C_SpellBook.GetSpellBookItemInfo then
                 local ok, info = pcall(C_SpellBook.GetSpellBookItemInfo, i, bank)
                 if ok and info then
+                    itemType = info.itemType
+                    actionID = info.actionID
+                    isOffSpec = info.isOffSpec
                     if (targetId and info.spellID == targetId) or (targetName and info.name == targetName) then
                         matched = true
                     end
                 end
             end
 
-            -- Check slot name (fallback)
             if not matched and targetName and C_SpellBook.GetSpellBookItemName then
                 local okN, n = pcall(C_SpellBook.GetSpellBookItemName, i, bank)
                 if okN and n == targetName then
@@ -186,8 +219,40 @@ local function IsSpellKnownSafe(spellIdOrName)
             end
 
             if matched then
-                return IsSlotLearnedSpell(i, bank)
+                return IsSlotLearnedSpell(i, bank, targetId, targetName)
             end
+
+            -- If this slot is a Flyout (e.g. Summon Demon), inspect its sub-slots
+            local isFlyout = (itemType == 4 or itemType == "FLYOUT" or (Enum and Enum.SpellBookItemType and itemType == Enum.SpellBookItemType.Flyout))
+            if not isFlyout and C_SpellBook.GetSpellBookItemType then
+                local okT, t, aid = pcall(C_SpellBook.GetSpellBookItemType, i, bank)
+                if okT and (t == 4 or t == "FLYOUT" or (Enum and Enum.SpellBookItemType and t == Enum.SpellBookItemType.Flyout)) then
+                    isFlyout = true
+                    actionID = aid
+                end
+            end
+            if isFlyout and not isOffSpec and actionID then
+                local flyKnown = IsFlyoutSpellKnown(actionID, targetId, targetName)
+                if flyKnown ~= nil then
+                    return flyKnown
+                end
+            end
+        end
+    end
+
+    -- 4. Fallback for spells not present in spellbook slots (e.g. direct known check)
+    if targetId then
+        if _G.IsPlayerSpell then
+            local ok, known = pcall(_G.IsPlayerSpell, targetId)
+            if ok and type(known) == "boolean" then return known end
+        end
+        if C_Spell and C_Spell.IsSpellKnown then
+            local ok, known = pcall(C_Spell.IsSpellKnown, targetId)
+            if ok and type(known) == "boolean" then return known end
+        end
+        if C_SpellBook and C_SpellBook.IsSpellKnown then
+            local ok, known = pcall(C_SpellBook.IsSpellKnown, targetId)
+            if ok and type(known) == "boolean" then return known end
         end
     end
 
@@ -641,10 +706,10 @@ function Rings:UpdateStones()
     stonesButtons.center.countText:SetText(tostring(shardCount))
 
     if shardCount > maxShards then
-        stonesButtons.center.countText:SetTextColor(1.0, 0.25, 0.25, 1.0) -- Alert Crimson
-        stonesButtons.center.border:SetVertexColor(1.0, 0.25, 0.25, 1.0)
+        stonesButtons.center.countText:SetTextColor(1.0, 0.90, 0.10, 1.0) -- Over Cap Yellow
+        stonesButtons.center.border:SetVertexColor(1.0, 0.82, 0.00, 1.0)
     else
-        stonesButtons.center.countText:SetTextColor(1.0, 1.0, 1.0, 1.0) -- Normal White
+        stonesButtons.center.countText:SetTextColor(0.20, 1.00, 0.20, 1.0) -- Under/At Cap Green
         stonesButtons.center.border:SetVertexColor(0.75, 0.35, 1.00, 0.95)
     end
 
@@ -673,13 +738,13 @@ function Rings:UpdateStones()
                 if count > 0 then
                     btn.icon:SetDesaturated(false)
                     btn.countText:SetText(tostring(count))
-                    btn.countText:SetTextColor(1.0, 1.0, 1.0, 1.0)
+                    btn.countText:SetTextColor(1.0, 1.0, 1.0, 1.0) -- White for stone count
                     btn.countText:Show()
                     btn.border:SetVertexColor(0.85, 0.60, 1.00, 1.0)
                 else
                     btn.icon:SetDesaturated(true)
                     btn.countText:SetText("0")
-                    btn.countText:SetTextColor(0.70, 0.70, 0.70, 0.85)
+                    btn.countText:SetTextColor(1.0, 0.20, 0.20, 1.0) -- Red for no stone
                     btn.countText:Show()
                     btn.border:SetVertexColor(0.35, 0.30, 0.45, 0.8)
                 end

@@ -213,6 +213,14 @@ When picking up development on this addon:
 
 ## ✅ Recent Completed Work (Latest Spins)
 
+### Spin 0.1.19 (Flyout Demon Summon Detection & High-Contrast Count Colors)
+- **Spellbook Flyout Sub-Slot Inspection (`Rings.lua`)**:
+  - Added `IsFlyoutSpellKnown(flyoutID, targetId, targetName)` using `GetFlyoutInfo` and `GetFlyoutSlotInfo` to inspect spells grouped inside the Warlock *Summon Demon* flyout (`Enum.SpellBookItemType.Flyout == 4`).
+  - Restores visibility for learned demon summons (*Imp*, *Voidwalker*, *Succubus*) while keeping unlearned flyout entries (*Felhunter*) hidden.
+- **Updated Count Text Color Scheme (`Rings.lua`)**:
+  - **Soul Shard Core**: Yellow (`1.0, 0.90, 0.10`) when over `maxShards`, Green (`0.20, 1.00, 0.20`) when `<= maxShards`.
+  - **Satellite Stones**: White (`1.0, 1.0, 1.0`) when `count > 0`, Red (`1.0, 0.20, 0.20`) when `count == 0`.
+
 ### Spin 0.1.18 (Fix Count Font Rendering & Slot-Validated Spell Detection)
 - **Direct Button Count FontString (`Rings.lua`)**:
   - Replaced decoupled `overlayFrame` and fragile `GetFont()`/`SetFont()` runtime manipulation with direct native `btn:CreateFontString(nil, "OVERLAY", ...)` on draw layer `OVERLAY` sub-layer 7.
