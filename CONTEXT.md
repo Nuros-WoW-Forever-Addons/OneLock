@@ -213,6 +213,12 @@ When picking up development on this addon:
 
 ## ✅ Recent Completed Work (Latest Spins)
 
+### Spin 0.1.24 (Highest-Rank Stone Creation & Tooltip Rank Display)
+- **Highest-Rank Stone Resolution (`OneLock_Rings/Rings.lua`)**:
+  - Added `STONE_CREATE_RANKS` (Firestone, Healthstone, Soulstone, Spellstone ordered highest to lowest) and `ResolveHighestStoneCreateSpell(btn)`.
+  - Automatically binds Right-Click (`type2` / `spell2`) out of combat to the exact highest learned spell ID (e.g., *Lesser Healthstone*, *Greater Healthstone*, *Major Healthstone*), with spellbook subtext fallback.
+  - Updated stone tooltips (`OnEnter`) to display the exact stone rank in bags for **Left-Click** and the exact stone rank that will be created for **Right-Click**.
+
 ### Spin 0.1.23 (Eye of Kilrogg, 5-Button Demon Arc & Shared Succubus/Incubus Button)
 - **Expanded Demon Summoning Radial Ring (`OneLock_Rings/Rings.lua`, `Core.lua`)**:
   - Updated Demon Ring arc to 5 evenly spaced 45° clock positions around center *Ritual of Summoning*:

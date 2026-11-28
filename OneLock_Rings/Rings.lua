@@ -16,6 +16,39 @@ local SOULSTONES   = { 5232, 16892, 16893, 16895, 16896, 22116 }
 local SPELLSTONES  = { 5522, 13602, 13603, 22105 }
 local FIRESTONES   = { 1254, 16952, 16953, 16954, 22111 }
 
+-- Create Stone Spell Ranks (ordered highest to lowest)
+local STONE_CREATE_RANKS = {
+    fire = {
+        { id = 27250, label = "Master Firestone" },
+        { id = 17953, label = "Major Firestone" },
+        { id = 17952, label = "Greater Firestone" },
+        { id = 17951, label = "Firestone" },
+        { id = 6366,  label = "Lesser Firestone" },
+    },
+    health = {
+        { id = 27230, label = "Master Healthstone" },
+        { id = 11730, label = "Major Healthstone" },
+        { id = 11729, label = "Greater Healthstone" },
+        { id = 5699,  label = "Healthstone" },
+        { id = 6202,  label = "Lesser Healthstone" },
+        { id = 6201,  label = "Minor Healthstone" },
+    },
+    soul = {
+        { id = 27238, label = "Master Soulstone" },
+        { id = 20757, label = "Major Soulstone" },
+        { id = 20756, label = "Greater Soulstone" },
+        { id = 20755, label = "Soulstone" },
+        { id = 20752, label = "Lesser Soulstone" },
+        { id = 693,   label = "Minor Soulstone" },
+    },
+    spell = {
+        { id = 27251, label = "Master Spellstone" },
+        { id = 17728, label = "Major Spellstone" },
+        { id = 17727, label = "Greater Spellstone" },
+        { id = 2362,  label = "Spellstone" },
+    },
+}
+
 local SPELL_EYE_OF_KILROGG   = 126    -- Eye of Kilrogg
 local SPELL_SUMMON_RITUAL    = 698    -- Ritual of Summoning
 local SPELL_SUMMON_IMP       = 688    -- Summon Imp
@@ -433,6 +466,57 @@ local function CreateCircularSecureButton(parent, name, size, isCenter, isGlobe)
     return btn
 end
 
+local function ResolveHighestStoneCreateSpell(btn)
+    if not btn then return nil, nil end
+    if btn.createRanks then
+        for _, entry in ipairs(btn.createRanks) do
+            if IsSpellKnownSafe(entry.id) then
+                return entry.id, entry.label
+            end
+        end
+    end
+    -- Fallback: scan player spellbook for active spell matching btn.spellName
+    if btn.spellName and C_SpellBook then
+        local bank = (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or 0
+        local foundId, foundLabel = nil, nil
+        for i = 1, 200 do
+            if C_SpellBook.GetSpellBookItemInfo then
+                local ok, info = pcall(C_SpellBook.GetSpellBookItemInfo, i, bank)
+                if ok and info and not info.isOffSpec then
+                    local it = info.itemType
+                    local isActive = (it == 1 or it == "SPELL" or (Enum and Enum.SpellBookItemType and it == Enum.SpellBookItemType.Spell))
+                    if isActive and info.name and info.name:find(btn.spellName, 1, true) then
+                        foundId = info.spellID
+                        local sub = C_Spell and C_Spell.GetSpellSubtext and info.spellID and C_Spell.GetSpellSubtext(info.spellID)
+                        if sub and sub ~= "" then
+                            foundLabel = string.format("%s (%s)", info.name, sub)
+                        else
+                            foundLabel = info.name
+                        end
+                    end
+                end
+            end
+        end
+        if foundId or foundLabel then
+            return foundId, foundLabel
+        end
+    end
+    return nil, nil
+end
+
+local function GetItemNameSafe(itemId)
+    if not itemId then return nil end
+    if C_Item and C_Item.GetItemNameByID then
+        local ok, name = pcall(C_Item.GetItemNameByID, itemId)
+        if ok and name and name ~= "" then return name end
+    end
+    if C_Item and C_Item.GetItemInfo then
+        local ok, name = pcall(C_Item.GetItemInfo, itemId)
+        if ok and name and name ~= "" then return name end
+    end
+    return nil
+end
+
 -------------------------------------------------------------------------------
 -- Ring 1: Warlock Stones & Soul Shard Core
 -------------------------------------------------------------------------------
@@ -525,13 +609,23 @@ local function CreateStonesRing()
     btnFire:SetAttribute("type2", "macro")
     btnFire:SetAttribute("macrotext2", "/cast Create Firestone")
     btnFire.itemIds = FIRESTONES
+    btnFire.createRanks = STONE_CREATE_RANKS.fire
     btnFire.spellId = 6366
     btnFire.spellName = "Create Firestone"
     btnFire:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine("|cff9966ffFirestone|r", 1, 1, 1)
-        GameTooltip:AddLine("|cffffd100Left-Click:|r Apply / Use Firestone", 0.9, 0.9, 0.9)
-        GameTooltip:AddLine("|cffffd100Right-Click:|r Cast Create Firestone", 0.9, 0.9, 0.9)
+        local bagName = GetItemNameSafe(self.activeBagId)
+        if bagName then
+            GameTooltip:AddLine("|cffffd100Left-Click:|r Apply / Use " .. bagName, 0.9, 0.9, 0.9)
+        else
+            GameTooltip:AddLine("|cffffd100Left-Click:|r Apply / Use Firestone |cff888888(None in bags)|r", 0.9, 0.9, 0.9)
+        end
+        if self.activeCreateLabel then
+            GameTooltip:AddLine("|cffffd100Right-Click:|r Create |cff44ff44" .. self.activeCreateLabel .. "|r", 0.9, 0.9, 0.9)
+        else
+            GameTooltip:AddLine("|cffffd100Right-Click:|r Cast Create Firestone", 0.9, 0.9, 0.9)
+        end
         GameTooltip:Show()
     end)
     btnFire:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -546,13 +640,23 @@ local function CreateStonesRing()
     btnHealth:SetAttribute("type2", "macro")
     btnHealth:SetAttribute("macrotext2", "/cast Create Healthstone")
     btnHealth.itemIds = HEALTHSTONES
-    btnHealth.spellId = 620
+    btnHealth.createRanks = STONE_CREATE_RANKS.health
+    btnHealth.spellId = 6201
     btnHealth.spellName = "Create Healthstone"
     btnHealth:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine("|cff9966ffHealthstone|r", 1, 1, 1)
-        GameTooltip:AddLine("|cffffd100Left-Click:|r Use Healthstone (highest rank in bags)", 0.9, 0.9, 0.9)
-        GameTooltip:AddLine("|cffffd100Right-Click:|r Cast Create Healthstone", 0.9, 0.9, 0.9)
+        local bagName = GetItemNameSafe(self.activeBagId)
+        if bagName then
+            GameTooltip:AddLine("|cffffd100Left-Click:|r Use " .. bagName, 0.9, 0.9, 0.9)
+        else
+            GameTooltip:AddLine("|cffffd100Left-Click:|r Use Healthstone |cff888888(None in bags)|r", 0.9, 0.9, 0.9)
+        end
+        if self.activeCreateLabel then
+            GameTooltip:AddLine("|cffffd100Right-Click:|r Create |cff44ff44" .. self.activeCreateLabel .. "|r", 0.9, 0.9, 0.9)
+        else
+            GameTooltip:AddLine("|cffffd100Right-Click:|r Cast Create Healthstone", 0.9, 0.9, 0.9)
+        end
         GameTooltip:Show()
     end)
     btnHealth:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -567,13 +671,23 @@ local function CreateStonesRing()
     btnSoul:SetAttribute("type2", "macro")
     btnSoul:SetAttribute("macrotext2", "/cast Create Soulstone")
     btnSoul.itemIds = SOULSTONES
+    btnSoul.createRanks = STONE_CREATE_RANKS.soul
     btnSoul.spellId = 693
     btnSoul.spellName = "Create Soulstone"
     btnSoul:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine("|cff9966ffSoulstone|r", 1, 1, 1)
-        GameTooltip:AddLine("|cffffd100Left-Click:|r Store Soul on Target/Self", 0.9, 0.9, 0.9)
-        GameTooltip:AddLine("|cffffd100Right-Click:|r Cast Create Soulstone", 0.9, 0.9, 0.9)
+        local bagName = GetItemNameSafe(self.activeBagId)
+        if bagName then
+            GameTooltip:AddLine("|cffffd100Left-Click:|r Use " .. bagName .. " on Target/Self", 0.9, 0.9, 0.9)
+        else
+            GameTooltip:AddLine("|cffffd100Left-Click:|r Store Soul on Target/Self |cff888888(None in bags)|r", 0.9, 0.9, 0.9)
+        end
+        if self.activeCreateLabel then
+            GameTooltip:AddLine("|cffffd100Right-Click:|r Create |cff44ff44" .. self.activeCreateLabel .. "|r", 0.9, 0.9, 0.9)
+        else
+            GameTooltip:AddLine("|cffffd100Right-Click:|r Cast Create Soulstone", 0.9, 0.9, 0.9)
+        end
         GameTooltip:Show()
     end)
     btnSoul:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -588,13 +702,23 @@ local function CreateStonesRing()
     btnSpell:SetAttribute("type2", "macro")
     btnSpell:SetAttribute("macrotext2", "/cast Create Spellstone")
     btnSpell.itemIds = SPELLSTONES
+    btnSpell.createRanks = STONE_CREATE_RANKS.spell
     btnSpell.spellId = 2362
     btnSpell.spellName = "Create Spellstone"
     btnSpell:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine("|cff9966ffSpellstone|r", 1, 1, 1)
-        GameTooltip:AddLine("|cffffd100Left-Click:|r Apply / Use Spellstone", 0.9, 0.9, 0.9)
-        GameTooltip:AddLine("|cffffd100Right-Click:|r Cast Create Spellstone", 0.9, 0.9, 0.9)
+        local bagName = GetItemNameSafe(self.activeBagId)
+        if bagName then
+            GameTooltip:AddLine("|cffffd100Left-Click:|r Apply / Use " .. bagName, 0.9, 0.9, 0.9)
+        else
+            GameTooltip:AddLine("|cffffd100Left-Click:|r Apply / Use Spellstone |cff888888(None in bags)|r", 0.9, 0.9, 0.9)
+        end
+        if self.activeCreateLabel then
+            GameTooltip:AddLine("|cffffd100Right-Click:|r Create |cff44ff44" .. self.activeCreateLabel .. "|r", 0.9, 0.9, 0.9)
+        else
+            GameTooltip:AddLine("|cffffd100Right-Click:|r Cast Create Spellstone", 0.9, 0.9, 0.9)
+        end
         GameTooltip:Show()
     end)
     btnSpell:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -833,18 +957,29 @@ function Rings:UpdateStones()
     }
 
     local br, bg, bb, ba = GetColor("colorBorderNormal", 0.75, 0.35, 1.00, 0.95)
+    local inCombat = InCombatLockdown and InCombatLockdown()
 
     for _, btn in ipairs(satellites) do
         if btn and btn.itemIds then
             local count, highestId = CountItemsInBags(btn.itemIds)
+            local createId, createLabel = ResolveHighestStoneCreateSpell(btn)
+            btn.activeBagId = highestId
+            btn.activeCreateLabel = createLabel
+
             local isKnown = (count > 0)
+                or (createId ~= nil)
                 or (btn.spellId and IsSpellKnownSafe(btn.spellId))
                 or (btn.spellName and IsSpellKnownSafe(btn.spellName))
 
+            if not inCombat and createId then
+                btn:SetAttribute("type2", "spell")
+                btn:SetAttribute("spell2", createId)
+            end
+
             if not isKnown then
-                btn:Hide()
+                if not inCombat then btn:Hide() end
             else
-                btn:Show()
+                if not inCombat then btn:Show() end
                 local displayId = highestId or btn.itemIds[1]
                 btn.icon:SetTexture(GetItemTextureSafe(displayId))
 

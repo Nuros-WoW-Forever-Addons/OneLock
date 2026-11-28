@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Highest-Rank Stone Creation & Tooltip Rank Display (`OneLock_Rings/Rings.lua`)**:
+  - Added `ResolveHighestStoneCreateSpell()` so Right-Click automatically binds to the highest learned rank of Firestone, Healthstone, Soulstone, and Spellstone.
+  - Updated stone button tooltips to display both the highest rank currently in bags (**Left-Click**) and the exact stone level/rank that will be created (**Right-Click**).
+
+### Added
 - **Eye of Kilrogg & 5-Button Demon Ring Arc (`OneLock_Rings/Rings.lua`)**:
   - Added *Eye of Kilrogg* at 9 o'clock and rearranged the Demon Summoning Radial Ring across a 5-point arc: *Eye of Kilrogg* (9), *Imp* (10–11), *Voidwalker* (12), *Succubus/Incubus* (1–2), and *Felhunter* (3).
 - **Shared Succubus / Incubus Button & Default Option (`OneLock_Rings/Core.lua`, `Rings.lua`, `OneLock_Timers/OptionsUI.lua`)**:
