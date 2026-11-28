@@ -135,7 +135,13 @@ local function CreateAlertBanner()
 
     shadowBox:SetScript("OnDragStop", function(self)
         anchor:StopMovingOrSizing()
-        local point, _, relPoint, x, y = anchor:GetPoint()
+        local point, relPoint, x, y
+        if _G.OneLock_Timers and _G.OneLock_Timers.SnapAnchorToGrid then
+            point, relPoint, x, y = _G.OneLock_Timers:SnapAnchorToGrid(anchor)
+        else
+            local p, _, rp, px, py = anchor:GetPoint()
+            point, relPoint, x, y = p, rp, px, py
+        end
         if ns.db and ns.db.position then
             ns.db.position.point = point
             ns.db.position.relativePoint = relPoint

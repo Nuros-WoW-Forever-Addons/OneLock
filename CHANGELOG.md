@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **General Alignment Grid & Snap-to-Grid (`OneLock_Timers/Core.lua`, `OptionsUI.lua`)**:
+  - Added a **OneLock: General (Alignment Grid)** section at the top of `/ol` with **Show Grid**, **Grid Size** (`10–100 px`), and **Snap to Grid** controls.
+  - Renders a centered screen alignment grid with cyan center crosshairs while Options is open, and magnetically snaps Timers, Proc Alerts, Soulstone Tracker, and Radial Rings on drag-stop when **Snap to Grid** is enabled.
+
+### Added
 - **Customizable Soulstone Announcement Texts (`OneLock_Shards/Core.lua`, `SoulstoneTracker.lua`, `OneLock_Timers/OptionsUI.lua`)**:
   - Added editable announcement templates in `/ol` for **On Cast**, **On Target Death**, **On Resurrect**, and **On Expire** using `%t` (Target), `%s` (Caster), and `%r` (Remaining Time) placeholders, plus a **Reset Announcement Texts** button.
 

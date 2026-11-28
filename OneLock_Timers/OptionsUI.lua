@@ -332,6 +332,47 @@ local function PopulateControls(content, isStandalone)
     end
 
     -- ========================================================================
+    -- SECTION 0: General (Alignment Grid & Snapping)
+    -- ========================================================================
+    AddSectionHeader("|cff9966ffOneLock: General (Alignment Grid)|r")
+
+    local cbShowGrid = CreateCheckbox(content, "Show Grid",
+        function() return ns.db and ns.db.showGrid end,
+        function(v)
+            if ns.db then ns.db.showGrid = v end
+            if ns.UpdateGridOverlay then ns:UpdateGridOverlay() end
+        end,
+        nil
+    )
+    cbShowGrid:SetPoint("TOPLEFT", content, "TOPLEFT", 6, curY)
+    table.insert(refreshables, cbShowGrid)
+    curY = curY - 26
+
+    local stepGridSize = CreateStepper(content, "Grid Size:", 10, 100, 5,
+        function() return (ns.db and ns.db.gridSize) or 20 end,
+        function(v)
+            if ns.db then ns.db.gridSize = v end
+            if ns.UpdateGridOverlay then ns:UpdateGridOverlay() end
+        end,
+        "%d px",
+        nil
+    )
+    stepGridSize:SetPoint("TOPLEFT", content, "TOPLEFT", 6, curY)
+    table.insert(refreshables, stepGridSize)
+    curY = curY - 28
+
+    local cbSnapGrid = CreateCheckbox(content, "Snap to Grid",
+        function() return ns.db and ns.db.snapToGrid end,
+        function(v)
+            if ns.db then ns.db.snapToGrid = v end
+        end,
+        nil
+    )
+    cbSnapGrid:SetPoint("TOPLEFT", content, "TOPLEFT", 6, curY)
+    table.insert(refreshables, cbSnapGrid)
+    curY = curY - 34
+
+    -- ========================================================================
     -- SECTION 1: DoT & CC Timers (OneLock_Timers)
     -- ========================================================================
     AddSectionHeader("|cff9966ffOneLock: Timers (Multi-Target HUD)|r")
@@ -1095,6 +1136,15 @@ function ns.ShowStandaloneUI()
         f:SetScript("OnShow", function()
             if f.content and f.content.RefreshAll then
                 f.content:RefreshAll()
+            end
+            if ns.UpdateGridOverlay then
+                ns:UpdateGridOverlay()
+            end
+        end)
+
+        f:SetScript("OnHide", function()
+            if ns.UpdateGridOverlay then
+                ns:UpdateGridOverlay()
             end
         end)
 

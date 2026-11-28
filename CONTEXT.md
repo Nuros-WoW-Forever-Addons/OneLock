@@ -213,6 +213,14 @@ When picking up development on this addon:
 
 ## ✅ Recent Completed Work (Latest Spins)
 
+### Spin 0.1.22 (General Alignment Grid & Snap-to-Grid)
+- **Alignment Grid Overlay & Snapping (`OneLock_Timers/Core.lua`, `OptionsUI.lua`)**:
+  - Added `showGrid`, `snapToGrid`, and `gridSize` (10–100 px, default 20 px) to `OneLockTimersDB`.
+  - Implemented `UpdateGridOverlay()` rendering symmetric centered vertical/horizontal grid lines with cyan center crosshairs (`OneLockGridFrame`) whenever Options is open and `Show Grid` is enabled.
+  - Added **OneLock: General (Alignment Grid)** section at the top of `OptionsUI.lua` with `Show Grid`, `Grid Size`, and `Snap to Grid` controls.
+- **Suite-Wide Magnetic Snapping (`Display.lua`, `Alerts.lua`, `SoulstoneTracker.lua`, `Rings.lua`)**:
+  - Implemented `SnapAnchorToGrid(anchor)` in `OneLock_Timers/Core.lua` and wired it into `OnDragStop` across all movable OneLock anchors (Timers, Proc/Immunity Alerts, Soulstone Bar, Stones Ring, Demons Ring).
+
 ### Spin 0.1.21 (Custom Soulstone Announcements, Group-Leave Auto-Clear & Purge Macro UI Cleanup)
 - **Customizable Soulstone Announcement Texts (`OneLock_Shards/Core.lua`, `SoulstoneTracker.lua`, `OneLock_Timers/OptionsUI.lua`)**:
   - Added `ssMsgCast`, `ssMsgDead`, `ssMsgRes`, and `ssMsgExpired` templates to `OneLockShardsDB` with `%t` (Target), `%s` (Caster), and `%r` (Remaining Time) token substitution via `FormatAnnouncement()`.

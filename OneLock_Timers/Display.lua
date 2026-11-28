@@ -102,7 +102,13 @@ local function CreateMasterAnchor()
 
     shadowBox:SetScript("OnDragStop", function(self)
         anchor:StopMovingOrSizing()
-        local point, _, relPoint, x, y = anchor:GetPoint()
+        local point, relPoint, x, y
+        if ns.SnapAnchorToGrid then
+            point, relPoint, x, y = ns:SnapAnchorToGrid(anchor)
+        else
+            local p, _, rp, px, py = anchor:GetPoint()
+            point, relPoint, x, y = p, rp, px, py
+        end
         ns.db.position.point = point
         ns.db.position.relativePoint = relPoint
         ns.db.position.x = x
@@ -176,7 +182,13 @@ local function AcquireHeader()
         end)
         header:SetScript("OnDragStop", function(self)
             Display.anchor:StopMovingOrSizing()
-            local point, _, relPoint, x, y = Display.anchor:GetPoint()
+            local point, relPoint, x, y
+            if ns.SnapAnchorToGrid then
+                point, relPoint, x, y = ns:SnapAnchorToGrid(Display.anchor)
+            else
+                local p, _, rp, px, py = Display.anchor:GetPoint()
+                point, relPoint, x, y = p, rp, px, py
+            end
             ns.db.position.point = point
             ns.db.position.relativePoint = relPoint
             ns.db.position.x = x

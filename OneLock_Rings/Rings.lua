@@ -472,7 +472,13 @@ local function CreateStonesRing()
     shadowBox:SetScript("OnDragStart", function(self) anchor:StartMoving() end)
     shadowBox:SetScript("OnDragStop", function(self)
         anchor:StopMovingOrSizing()
-        local point, _, relPoint, x, y = anchor:GetPoint()
+        local point, relPoint, x, y
+        if _G.OneLock_Timers and _G.OneLock_Timers.SnapAnchorToGrid then
+            point, relPoint, x, y = _G.OneLock_Timers:SnapAnchorToGrid(anchor)
+        else
+            local p, _, rp, px, py = anchor:GetPoint()
+            point, relPoint, x, y = p, rp, px, py
+        end
         db.stonesPosition = { point = point, relativePoint = relPoint, x = x, y = y }
     end)
     anchor.shadowBox = shadowBox
@@ -637,7 +643,13 @@ local function CreateDemonsRing()
     shadowBox:SetScript("OnDragStart", function(self) anchor:StartMoving() end)
     shadowBox:SetScript("OnDragStop", function(self)
         anchor:StopMovingOrSizing()
-        local point, _, relPoint, x, y = anchor:GetPoint()
+        local point, relPoint, x, y
+        if _G.OneLock_Timers and _G.OneLock_Timers.SnapAnchorToGrid then
+            point, relPoint, x, y = _G.OneLock_Timers:SnapAnchorToGrid(anchor)
+        else
+            local p, _, rp, px, py = anchor:GetPoint()
+            point, relPoint, x, y = p, rp, px, py
+        end
         db.demonsPosition = { point = point, relativePoint = relPoint, x = x, y = y }
     end)
     anchor.shadowBox = shadowBox

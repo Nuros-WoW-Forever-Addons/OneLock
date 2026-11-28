@@ -22,6 +22,9 @@ local defaultDB = {
     pandemicThreshold = 3.0,
     showSpellIcon = true,
     showTargetHeader = true,
+    showGrid = false,
+    snapToGrid = false,
+    gridSize = 20,
     colorNormal = { r = 0.60, g = 0.20, b = 0.85, a = 0.90 },
     colorPandemic = { r = 1.00, g = 0.82, b = 0.00, a = 1.00 },
     colorTargetHeader = { r = 1.00, g = 0.82, b = 0.00, a = 1.00 },
@@ -97,6 +100,132 @@ function ns:Log(level, category, message, extraData)
     if _G.OneSwatter and _G.OneSwatter.Log then
         _G.OneSwatter:Log(addonName, level, category, message, extraData)
     end
+end
+
+-------------------------------------------------------------------------------
+-- Alignment Grid Overlay & Magnetic Snap-to-Grid (Shared Suite Helpers)
+-------------------------------------------------------------------------------
+local gridFrame = nil
+
+function ns:IsOptionsUIVisible()
+    local win = _G["OneLockOptionsFrame"]
+    if win and win:IsVisible() then
+        return true
+    end
+    local blizz = _G["OneLockBlizzardOptionsPanel"]
+    if blizz and blizz:IsVisible() then
+        return true
+    end
+    return false
+end
+
+function ns:UpdateGridOverlay()
+    if not ns.db then return end
+
+    if not ns.db.showGrid or not self:IsOptionsUIVisible() then
+        if gridFrame then
+            gridFrame:Hide()
+        end
+        return
+    end
+
+    if not gridFrame then
+        gridFrame = CreateFrame("Frame", "OneLockGridFrame", UIParent)
+        gridFrame:SetAllPoints(UIParent)
+        gridFrame:SetFrameStrata("BACKGROUND")
+        gridFrame:SetFrameLevel(0)
+        gridFrame.lines = {}
+    end
+
+    gridFrame:Show()
+
+    local lines = gridFrame.lines
+    for _, l in ipairs(lines) do
+        l:Hide()
+    end
+
+    local uWidth = UIParent:GetWidth() or (GetScreenWidth and GetScreenWidth()) or 1024
+    local uHeight = UIParent:GetHeight() or (GetScreenHeight and GetScreenHeight()) or 768
+
+    local step = ns.db.gridSize or 20
+    if step < 10 then step = 20 end
+
+    local lineIdx = 1
+    local halfW = uWidth / 2
+    local halfH = uHeight / 2
+
+    -- Vertical Grid Lines (centered on UIParent)
+    local maxCols = math.floor(halfW / step)
+    for col = -maxCols, maxCols do
+        local offset = col * step
+        local line = lines[lineIdx]
+        if not line then
+            line = gridFrame:CreateTexture(nil, "BACKGROUND")
+            lines[lineIdx] = line
+        end
+        lineIdx = lineIdx + 1
+
+        local isCenter = (col == 0)
+        line:ClearAllPoints()
+        line:SetPoint("TOP", gridFrame, "TOP", offset, 0)
+        line:SetPoint("BOTTOM", gridFrame, "BOTTOM", offset, 0)
+        line:SetWidth(isCenter and 2 or 1)
+
+        if isCenter then
+            line:SetColorTexture(0, 0.9, 1, 0.6)
+        else
+            line:SetColorTexture(1, 1, 1, 0.14)
+        end
+        line:Show()
+    end
+
+    -- Horizontal Grid Lines (centered on UIParent)
+    local maxRows = math.floor(halfH / step)
+    for row = -maxRows, maxRows do
+        local offset = row * step
+        local line = lines[lineIdx]
+        if not line then
+            line = gridFrame:CreateTexture(nil, "BACKGROUND")
+            lines[lineIdx] = line
+        end
+        lineIdx = lineIdx + 1
+
+        local isCenter = (row == 0)
+        line:ClearAllPoints()
+        line:SetPoint("LEFT", gridFrame, "LEFT", 0, offset)
+        line:SetPoint("RIGHT", gridFrame, "RIGHT", 0, offset)
+        line:SetHeight(isCenter and 2 or 1)
+
+        if isCenter then
+            line:SetColorTexture(0, 0.9, 1, 0.6)
+        else
+            line:SetColorTexture(1, 1, 1, 0.14)
+        end
+        line:Show()
+    end
+end
+
+function ns:SnapAnchorToGrid(anchor)
+    if not anchor then return "CENTER", "CENTER", 0, 0 end
+    if ns.db and ns.db.snapToGrid then
+        local gSize = ns.db.gridSize or 20
+        if gSize > 0 then
+            local cx, cy = anchor:GetCenter()
+            local uWidth = UIParent:GetWidth() or (GetScreenWidth and GetScreenWidth()) or 1024
+            local uHeight = UIParent:GetHeight() or (GetScreenHeight and GetScreenHeight()) or 768
+            if cx and cy then
+                local dx = cx - (uWidth / 2)
+                local dy = cy - (uHeight / 2)
+                local snappedX = math.floor((dx / gSize) + 0.5) * gSize
+                local snappedY = math.floor((dy / gSize) + 0.5) * gSize
+                anchor:ClearAllPoints()
+                anchor:SetPoint("CENTER", UIParent, "CENTER", snappedX, snappedY)
+                return "CENTER", "CENTER", snappedX, snappedY
+            end
+        end
+    end
+    local point, _, relPoint, x, y = anchor:GetPoint()
+    return point or "CENTER", relPoint or "CENTER", x or 0, y or 0
 end
 
 -------------------------------------------------------------------------------
