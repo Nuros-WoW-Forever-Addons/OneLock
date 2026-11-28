@@ -17,6 +17,14 @@ local defaultDB = {
     stonesScale = 1.0,                  -- Scale (0.6x to 2.0x)
     demonsScale = 1.0,                  -- Scale (0.6x to 2.0x)
     radius = 50,                        -- Radius from center to satellite buttons (px)
+    colorGlobeNormal  = { r = 0.55, g = 0.15, b = 0.85, a = 1.0 },
+    colorGlobeOver    = { r = 0.85, g = 0.55, b = 0.10, a = 1.0 },
+    colorShardNormal  = { r = 0.20, g = 1.00, b = 0.20, a = 1.0 },
+    colorShardOver    = { r = 1.00, g = 0.90, b = 0.10, a = 1.0 },
+    colorBorderNormal = { r = 0.75, g = 0.35, b = 1.00, a = 0.95 },
+    colorBorderOver   = { r = 1.00, g = 0.82, b = 0.00, a = 1.00 },
+    colorStoneHas     = { r = 1.00, g = 1.00, b = 1.00, a = 1.0 },
+    colorStoneEmpty   = { r = 1.00, g = 0.20, b = 0.20, a = 1.0 },
     stonesPosition = {
         point = "CENTER",
         relativePoint = "CENTER",
@@ -30,6 +38,7 @@ local defaultDB = {
         y = -100,
     },
 }
+ns.defaultDB = defaultDB
 
 -------------------------------------------------------------------------------
 -- Print & OneAddon Chat Frame Routing

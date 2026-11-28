@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Diablo-Style Fillable Soul Shard Globe (`OneLock_Rings/Rings.lua`, `Textures/GlobeFill.tga`, `Textures/GlobeGlass.tga`)**:
+  - Replaced the Soul Shard item icon on the center Stones Ring button with a fillable 3D glass orb that fills proportionally (`shardCount / maxShards`) over a dark obsidian backing for high text legibility.
+- **Customizable Ring & Globe Color Pickers (`OneLock_Rings/Core.lua`, `OneLock_Timers/OptionsUI.lua`)**:
+  - Added color pickers in `/ol` for Globe Fill (Normal / Over Cap), Shard Count Text (<= Cap / Over Cap), Ring Borders (Normal / Over Cap), and Stone Counts (> 0 / 0), plus a `Reset Ring Colors` button.
+
+### Changed
+- **Unified Options Section Header (`OneLock_Timers/OptionsUI.lua`)**:
+  - Restyled `OneLock: Rings (Radial Utility HUD)` using `AddSectionHeader()` to match the other `OneLock:` sections.
+
 ### Fixed
 - **Demon Summon Flyout Detection (`OneLock_Rings/Rings.lua`)**:
   - Added `IsFlyoutSpellKnown()` using `GetFlyoutInfo` and `GetFlyoutSlotInfo` to detect learned demon summons (*Imp*, *Voidwalker*, *Succubus*) inside the Warlock *Summon Demon* spellbook flyout while keeping unlearned summons (*Felhunter*) hidden.

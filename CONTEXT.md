@@ -213,6 +213,17 @@ When picking up development on this addon:
 
 ## ✅ Recent Completed Work (Latest Spins)
 
+### Spin 0.1.20 (Diablo-Style Fillable Soul Shard Globe, Ring Color Pickers & Section Header Restyle)
+- **Diablo-Style Fillable Soul Shard Globe (`OneLock_Rings/Rings.lua`, `Textures/GlobeFill.tga`, `Textures/GlobeGlass.tga`)**:
+  - Replaced the busy Soul Shard item icon on the Stones Ring center button with a 3D glass sphere backed by deep obsidian glass (`0.03, 0.02, 0.06`).
+  - Added a dynamic circularly-masked liquid fill (`GlobeFill.tga`) anchored to the bottom of the orb whose height and `TexCoord` scale smoothly from `0%` to `100%` based on `shardCount / maxShards`.
+  - Added a specular glass reflection & rim vignette overlay (`GlobeGlass.tga`) above the liquid while keeping the center dark/clean for crisp number readability.
+- **Customizable Ring Color Pickers (`OneLock_Rings/Core.lua`, `Rings.lua`, `OneLock_Timers/OptionsUI.lua`)**:
+  - Added 8 saved color settings in `OneLockRingsDB` (`colorGlobeNormal`, `colorGlobeOver`, `colorShardNormal`, `colorShardOver`, `colorBorderNormal`, `colorBorderOver`, `colorStoneHas`, `colorStoneEmpty`).
+  - Added two-column color swatches and a `Reset Ring Colors` button in `OptionsUI.lua` using Blizzard's `ColorPickerFrame`.
+- **Unified Options Section Header (`OneLock_Timers/OptionsUI.lua`)**:
+  - Restyled `OneLock: Rings (Radial Utility HUD)` to use `AddSectionHeader()`, matching Timers, Shards, and Procs.
+
 ### Spin 0.1.19 (Flyout Demon Summon Detection & High-Contrast Count Colors)
 - **Spellbook Flyout Sub-Slot Inspection (`Rings.lua`)**:
   - Added `IsFlyoutSpellKnown(flyoutID, targetId, targetName)` using `GetFlyoutInfo` and `GetFlyoutSlotInfo` to inspect spells grouped inside the Warlock *Summon Demon* flyout (`Enum.SpellBookItemType.Flyout == 4`).

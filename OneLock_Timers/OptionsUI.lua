@@ -771,14 +771,11 @@ local function PopulateControls(content, isStandalone)
     -- =========================================================================
     -- Section 4: Radial Utility HUD (Rings)
     -- =========================================================================
-    local headerRings = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    headerRings:SetPoint("TOPLEFT", content, "TOPLEFT", 6, curY)
-    headerRings:SetText("|cff9966ffOneLock: Rings (Radial Utility HUD)|r")
-    curY = curY - 22
+    AddSectionHeader("|cff9966ffOneLock: Rings (Radial Utility HUD)|r")
 
     local subRings = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     subRings:SetPoint("TOPLEFT", content, "TOPLEFT", 6, curY)
-    subRings:SetText("Radial action wheels for stones with shard counter and demon summoning.")
+    subRings:SetText("Radial action wheels for stones with shard globe and demon summoning.")
     curY = curY - 26
 
     -- Buttons: Move / Lock Rings, Reset Positions
@@ -877,7 +874,61 @@ local function PopulateControls(content, isStandalone)
     )
     stepRadius:SetPoint("TOPLEFT", content, "TOPLEFT", 6, curY)
     table.insert(refreshables, stepRadius)
-    curY = curY - 40
+    curY = curY - 34
+
+    -- Color Pickers for Rings & Shard Globe
+    local function ApplyRingsSettings()
+        if _G.OneLock_Rings and _G.OneLock_Rings.Rings and _G.OneLock_Rings.Rings.ApplySettings then
+            _G.OneLock_Rings.Rings:ApplySettings()
+        end
+    end
+
+    local function AddRingColorRow(leftLabel, leftKey, leftDef, rightLabel, rightKey, rightDef)
+        local swLeft = CreateColorSwatch(content, leftLabel,
+            function() return (_G.OneLockRingsDB and _G.OneLockRingsDB[leftKey]) or leftDef end,
+            function(c) if _G.OneLockRingsDB then _G.OneLockRingsDB[leftKey] = c end end,
+            ApplyRingsSettings
+        )
+        swLeft:SetPoint("TOPLEFT", content, "TOPLEFT", 6, curY)
+        table.insert(refreshables, swLeft)
+
+        local swRight = CreateColorSwatch(content, rightLabel,
+            function() return (_G.OneLockRingsDB and _G.OneLockRingsDB[rightKey]) or rightDef end,
+            function(c) if _G.OneLockRingsDB then _G.OneLockRingsDB[rightKey] = c end end,
+            ApplyRingsSettings
+        )
+        swRight:SetPoint("TOPLEFT", content, "TOPLEFT", 240, curY)
+        table.insert(refreshables, swRight)
+        curY = curY - 30
+    end
+
+    AddRingColorRow(
+        "Globe Fill (Normal):", "colorGlobeNormal", { r = 0.55, g = 0.15, b = 0.85 },
+        "Globe Fill (Over Cap):", "colorGlobeOver", { r = 0.85, g = 0.55, b = 0.10 }
+    )
+    AddRingColorRow(
+        "Shard Text (<= Cap):", "colorShardNormal", { r = 0.20, g = 1.00, b = 0.20 },
+        "Shard Text (Over Cap):", "colorShardOver", { r = 1.00, g = 0.90, b = 0.10 }
+    )
+    AddRingColorRow(
+        "Ring Border (Normal):", "colorBorderNormal", { r = 0.75, g = 0.35, b = 1.00 },
+        "Ring Border (Over Cap):", "colorBorderOver", { r = 1.00, g = 0.82, b = 0.00 }
+    )
+    AddRingColorRow(
+        "Stone Count (> 0):", "colorStoneHas", { r = 1.00, g = 1.00, b = 1.00 },
+        "Stone Count (0):", "colorStoneEmpty", { r = 1.00, g = 0.20, b = 0.20 }
+    )
+
+    local btnResetRingColors = CreateButton(content, "Reset Ring Colors", 140, 24, function()
+        if _G.OneLock_Rings and _G.OneLock_Rings.Rings and _G.OneLock_Rings.Rings.ResetColors then
+            _G.OneLock_Rings.Rings:ResetColors()
+            for _, ctrl in ipairs(refreshables) do
+                if ctrl.Refresh then ctrl:Refresh() end
+            end
+        end
+    end)
+    btnResetRingColors:SetPoint("TOPLEFT", content, "TOPLEFT", 6, curY)
+    curY = curY - 36
 
     content:SetHeight(math.abs(curY) + 30)
 

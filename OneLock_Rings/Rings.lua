@@ -312,11 +312,13 @@ end
 
 local MASK_TEXTURE = [[Interface\AddOns\OneLock_Rings\Textures\CircleMask.tga]]
 local RING_TEXTURE = [[Interface\AddOns\OneLock_Rings\Textures\CircleRing.tga]]
+local GLOBE_FILL_TEXTURE = [[Interface\AddOns\OneLock_Rings\Textures\GlobeFill.tga]]
+local GLOBE_GLASS_TEXTURE = [[Interface\AddOns\OneLock_Rings\Textures\GlobeGlass.tga]]
 
 -------------------------------------------------------------------------------
 -- Circular Button Creation Helper
 -------------------------------------------------------------------------------
-local function CreateCircularSecureButton(parent, name, size, isCenter)
+local function CreateCircularSecureButton(parent, name, size, isCenter, isGlobe)
     local btn = CreateFrame("Button", name, parent, "SecureActionButtonTemplate")
     btn:SetSize(size, size)
     btn:RegisterForClicks("AnyUp", "AnyDown")
@@ -338,11 +340,43 @@ local function CreateCircularSecureButton(parent, name, size, isCenter)
     bg:SetPoint("TOPLEFT", btn, "TOPLEFT", inset, -inset)
     bg:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -inset, inset)
     bg:SetTexture(MASK_TEXTURE)
-    bg:SetVertexColor(0.08, 0.05, 0.12, 0.95)
-    if mask and bg.AddMaskTexture then
-        bg:AddMaskTexture(mask)
+    if isGlobe then
+        bg:SetVertexColor(0.03, 0.02, 0.06, 0.96)
+    else
+        bg:SetVertexColor(0.08, 0.05, 0.12, 0.95)
+    end
+    if mask then
+        mask:SetAllPoints(bg)
+        if bg.AddMaskTexture then
+            bg:AddMaskTexture(mask)
+        end
     end
     btn.bg = bg
+
+    if isGlobe then
+        local innerSize = size - (inset * 2)
+        btn.globeInnerSize = innerSize
+
+        -- Dynamic liquid fill anchored to the bottom of the inner orb
+        local globeFill = btn:CreateTexture(nil, "ARTWORK", nil, 1)
+        globeFill:SetPoint("BOTTOMLEFT", bg, "BOTTOMLEFT", 0, 0)
+        globeFill:SetPoint("BOTTOMRIGHT", bg, "BOTTOMRIGHT", 0, 0)
+        globeFill:SetHeight(innerSize)
+        globeFill:SetTexture(GLOBE_FILL_TEXTURE)
+        if mask and globeFill.AddMaskTexture then
+            globeFill:AddMaskTexture(mask)
+        end
+        btn.globeFill = globeFill
+
+        -- 3D glass sphere shading & specular highlight overlay
+        local globeGlass = btn:CreateTexture(nil, "ARTWORK", nil, 3)
+        globeGlass:SetAllPoints(bg)
+        globeGlass:SetTexture(GLOBE_GLASS_TEXTURE)
+        if mask and globeGlass.AddMaskTexture then
+            globeGlass:AddMaskTexture(mask)
+        end
+        btn.globeGlass = globeGlass
+    end
 
     -- Main Icon (recessed inside the outer border ring)
     local icon = btn:CreateTexture(nil, "ARTWORK")
@@ -350,12 +384,14 @@ local function CreateCircularSecureButton(parent, name, size, isCenter)
     icon:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -inset, inset)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     if mask then
-        mask:SetAllPoints(icon)
         if icon.AddMaskTexture then
             icon:AddMaskTexture(mask)
         elseif icon.SetMask then
             icon:SetMask(MASK_TEXTURE)
         end
+    end
+    if isGlobe then
+        icon:Hide()
     end
     btn.icon = icon
 
@@ -441,10 +477,9 @@ local function CreateStonesRing()
     end)
     anchor.shadowBox = shadowBox
 
-    -- Center Core: Soul Shard Tracker & Purge Button
-    local center = CreateCircularSecureButton(anchor, "OneLock_RingStoneCenter", 48, true)
+    -- Center Core: Diablo-Style Soul Shard Globe & Purge Button
+    local center = CreateCircularSecureButton(anchor, "OneLock_RingStoneCenter", 48, true, true)
     center:SetPoint("CENTER", anchor, "CENTER", 0, 0)
-    center.icon:SetTexture(GetItemTextureSafe(SOUL_SHARD_ITEM_ID))
 
     -- Hardware click purge handler
     center:SetScript("OnClick", function(self, button)
@@ -697,20 +732,49 @@ end
 -------------------------------------------------------------------------------
 -- Dynamic Ring Updates (Bag Counts, Desaturation, Cooldowns)
 -------------------------------------------------------------------------------
-function Rings:UpdateStones()
-    if not stonesButtons.center then return end
+local function GetColor(dbKey, dr, dg, dbVal, da)
+    local c = ns.db and ns.db[dbKey]
+    if c then
+        return c.r or dr, c.g or dg, c.b or dbVal, c.a or da or 1.0
+    end
+    return dr, dg, dbVal, da or 1.0
+end
 
-    -- 1. Center: Soul Shard Count & Purge Alert
+function Rings:UpdateStones()
+    local center = stonesButtons.center
+    if not center then return end
+
+    -- 1. Center: Diablo-Style Soul Shard Globe & Purge Alert
     local shardCount = GetSoulShardCount()
     local maxShards = (_G.OneLockShardsDB and _G.OneLockShardsDB.maxShards) or 24
-    stonesButtons.center.countText:SetText(tostring(shardCount))
+    center.countText:SetText(tostring(shardCount))
+    center.countText:Show()
 
-    if shardCount > maxShards then
-        stonesButtons.center.countText:SetTextColor(1.0, 0.90, 0.10, 1.0) -- Over Cap Yellow
-        stonesButtons.center.border:SetVertexColor(1.0, 0.82, 0.00, 1.0)
+    local isOverCap = shardCount > maxShards
+
+    -- Update liquid fill level inside the orb
+    if center.globeFill and center.globeInnerSize then
+        local pct = (maxShards > 0) and math.min(math.max(shardCount / maxShards, 0), 1.0) or (shardCount > 0 and 1.0 or 0)
+        if pct <= 0 then
+            center.globeFill:Hide()
+        else
+            center.globeFill:Show()
+            center.globeFill:SetHeight(math.max(1, center.globeInnerSize * pct))
+            center.globeFill:SetTexCoord(0, 1, 1 - pct, 1)
+            if isOverCap then
+                center.globeFill:SetVertexColor(GetColor("colorGlobeOver", 0.85, 0.55, 0.10, 1.0))
+            else
+                center.globeFill:SetVertexColor(GetColor("colorGlobeNormal", 0.55, 0.15, 0.85, 1.0))
+            end
+        end
+    end
+
+    if isOverCap then
+        center.countText:SetTextColor(GetColor("colorShardOver", 1.0, 0.90, 0.10, 1.0))
+        center.border:SetVertexColor(GetColor("colorBorderOver", 1.0, 0.82, 0.00, 1.0))
     else
-        stonesButtons.center.countText:SetTextColor(0.20, 1.00, 0.20, 1.0) -- Under/At Cap Green
-        stonesButtons.center.border:SetVertexColor(0.75, 0.35, 1.00, 0.95)
+        center.countText:SetTextColor(GetColor("colorShardNormal", 0.20, 1.00, 0.20, 1.0))
+        center.border:SetVertexColor(GetColor("colorBorderNormal", 0.75, 0.35, 1.00, 0.95))
     end
 
     -- 2. Satellite Stones: Bags & Cooldowns
@@ -720,6 +784,8 @@ function Rings:UpdateStones()
         stonesButtons.soul,
         stonesButtons.spell,
     }
+
+    local br, bg, bb, ba = GetColor("colorBorderNormal", 0.75, 0.35, 1.00, 0.95)
 
     for _, btn in ipairs(satellites) do
         if btn and btn.itemIds then
@@ -738,15 +804,15 @@ function Rings:UpdateStones()
                 if count > 0 then
                     btn.icon:SetDesaturated(false)
                     btn.countText:SetText(tostring(count))
-                    btn.countText:SetTextColor(1.0, 1.0, 1.0, 1.0) -- White for stone count
+                    btn.countText:SetTextColor(GetColor("colorStoneHas", 1.0, 1.0, 1.0, 1.0))
                     btn.countText:Show()
-                    btn.border:SetVertexColor(0.85, 0.60, 1.00, 1.0)
+                    btn.border:SetVertexColor(br, bg, bb, ba)
                 else
                     btn.icon:SetDesaturated(true)
                     btn.countText:SetText("0")
-                    btn.countText:SetTextColor(1.0, 0.20, 0.20, 1.0) -- Red for no stone
+                    btn.countText:SetTextColor(GetColor("colorStoneEmpty", 1.0, 0.20, 0.20, 1.0))
                     btn.countText:Show()
-                    btn.border:SetVertexColor(0.35, 0.30, 0.45, 0.8)
+                    btn.border:SetVertexColor(br * 0.45, bg * 0.45, bb * 0.45, 0.8)
                 end
 
                 -- Item cooldown (protected against secret values in combat)
@@ -785,6 +851,7 @@ function Rings:UpdateDemons()
         demonsButtons.fel,
     }
 
+    local br, bg, bb, ba = GetColor("colorBorderNormal", 0.75, 0.35, 1.00, 0.95)
     for _, btn in ipairs(spells) do
         if btn and btn.spellId then
             local isKnown = IsSpellKnownSafe(btn.spellId)
@@ -792,6 +859,9 @@ function Rings:UpdateDemons()
                 btn:Hide()
             else
                 btn:Show()
+                if btn.border then
+                    btn.border:SetVertexColor(br, bg, bb, ba)
+                end
                 local start, dur, enable = GetSpellCooldownSafe(btn.spellId)
                 local hasCooldown = false
                 if start and dur and enable then
@@ -901,6 +971,27 @@ function Rings:ResetPositions()
         demonsAnchor:ClearAllPoints()
         demonsAnchor:SetPoint("CENTER", UIParent, "CENTER", 130, -100)
     end
+end
+
+function Rings:ResetColors()
+    if not ns.db or not ns.defaultDB then return end
+    local keys = {
+        "colorGlobeNormal",
+        "colorGlobeOver",
+        "colorShardNormal",
+        "colorShardOver",
+        "colorBorderNormal",
+        "colorBorderOver",
+        "colorStoneHas",
+        "colorStoneEmpty",
+    }
+    for _, k in ipairs(keys) do
+        local src = ns.defaultDB[k]
+        if src then
+            ns.db[k] = { r = src.r, g = src.g, b = src.b, a = src.a }
+        end
+    end
+    self:ApplySettings()
 end
 
 -------------------------------------------------------------------------------
