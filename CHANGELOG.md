@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Customizable Soulstone Announcement Texts (`OneLock_Shards/Core.lua`, `SoulstoneTracker.lua`, `OneLock_Timers/OptionsUI.lua`)**:
+  - Added editable announcement templates in `/ol` for **On Cast**, **On Target Death**, **On Resurrect**, and **On Expire** using `%t` (Target), `%s` (Caster), and `%r` (Remaining Time) placeholders, plus a **Reset Announcement Texts** button.
+
+### Fixed
+- **Auto-Clear Soulstone Tracker on Group Departure (`OneLock_Shards/SoulstoneTracker.lua`)**:
+  - Added `GROUP_ROSTER_UPDATE` handling so if a Soulstoned party/raid member leaves the group—or the Warlock leaves the party/raid—the active Soulstone timer bar automatically clears and resets.
+
+### Removed
+- **Purge Macro UI & Auto-Create Option (`OneLock_Timers/OptionsUI.lua`, `OneLock_Shards/Core.lua`)**:
+  - Removed the `Auto-create Purge Macro` checkbox and `Create / Update Purge Macro Now` button from Options (excess shards are now purged directly by clicking the Stones Ring center Soul Shard globe).
+
+### Added
 - **Diablo-Style Fillable Soul Shard Globe (`OneLock_Rings/Rings.lua`, `Textures/GlobeFill.tga`, `Textures/GlobeGlass.tga`)**:
   - Replaced the Soul Shard item icon on the center Stones Ring button with a fillable 3D glass orb that fills proportionally (`shardCount / maxShards`) over a dark obsidian backing for high text legibility.
 - **Customizable Ring & Globe Color Pickers (`OneLock_Rings/Core.lua`, `OneLock_Timers/OptionsUI.lua`)**:

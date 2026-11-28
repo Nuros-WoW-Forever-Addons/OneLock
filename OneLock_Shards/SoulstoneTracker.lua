@@ -56,6 +56,65 @@ local function TriggerProcAlert(titleText, subText, iconPath, borderColor, fallb
     end
 end
 
+local function FormatAnnouncement(template, casterName, targetName, remainingText, colorWrap)
+    local msg = tostring(template or "")
+    local c = casterName or "Player"
+    local t = targetName or "Target"
+    local r = remainingText or ""
+    if colorWrap then
+        c = "|cffffd100" .. c .. "|r"
+        t = "|cffffd100" .. t .. "|r"
+    end
+    local tokens = {
+        ["%s"] = c,
+        ["%t"] = t,
+        ["%r"] = r,
+    }
+    return (msg:gsub("%%[str]", function(tok)
+        return tokens[tok] or tok
+    end))
+end
+
+local function IsTargetInGroup(targetName, targetGUID)
+    local function MatchesUnit(unit)
+        if not unit or not UnitExists(unit) then return false end
+        if targetGUID then
+            local uGuid = UnitGUID(unit)
+            if uGuid and not IsSecret(uGuid) and uGuid == targetGUID then
+                return true
+            end
+        end
+        if targetName then
+            local uName = UnitName(unit)
+            if uName and not IsSecret(uName) then
+                if uName == targetName then return true end
+                local shortUnit = uName:match("^([^-]+)")
+                local shortTarget = targetName:match("^([^-]+)")
+                if shortUnit and shortTarget and shortUnit == shortTarget then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
+    if IsInRaid and IsInRaid() then
+        local num = (GetNumGroupMembers and GetNumGroupMembers()) or 0
+        for i = 1, num do
+            if MatchesUnit("raid" .. i) then return true end
+        end
+        return false
+    elseif IsInGroup and IsInGroup() then
+        local num = (GetNumSubgroupMembers and GetNumSubgroupMembers()) or 0
+        for i = 1, num do
+            if MatchesUnit("party" .. i) then return true end
+        end
+        return false
+    end
+
+    return false
+end
+
 -------------------------------------------------------------------------------
 -- Group Announcement Router (Raid Warning / Raid / Party / Solo)
 -------------------------------------------------------------------------------
@@ -437,8 +496,11 @@ local function OnSoulstoneUpdate(self, elapsed)
                 618 -- Quest Complete / Gong sound
             )
             local targetName = currentSoulstone.targetName or "Target"
-            local plainExpired = string.format("%s Soulstone EXPIRED!", targetName)
-            local colorExpired = string.format("|cffff4444%s Soulstone EXPIRED!|r", targetName)
+            local casterName = currentSoulstone.casterName or UnitName("player") or "Player"
+            if IsSecret(casterName) then casterName = "Player" end
+            local tpl = (ns.db and ns.db.ssMsgExpired) or "%t Soulstone EXPIRED!"
+            local plainExpired = FormatAnnouncement(tpl, casterName, targetName, "0s", false)
+            local colorExpired = "|cffff4444" .. FormatAnnouncement(tpl, casterName, targetName, "0s", false) .. "|r"
             SendGroupAnnouncement(plainExpired, colorExpired, currentSoulstone.isTest)
         end
         currentSoulstone = nil
@@ -476,8 +538,12 @@ local function OnSoulstoneUpdate(self, elapsed)
                 8960 -- Raid Warning sound
             )
             local targetName = currentSoulstone.targetName or "Target"
-            local plainDead = string.format("%s had DIED! Soulstone has %s remaining!", targetName, FormatTime(remaining))
-            local colorDead = string.format("|cffff2222%s had DIED! Soulstone has %s remaining!|r", targetName, FormatTime(remaining))
+            local casterName = currentSoulstone.casterName or UnitName("player") or "Player"
+            if IsSecret(casterName) then casterName = "Player" end
+            local remStr = FormatTime(remaining)
+            local tpl = (ns.db and ns.db.ssMsgDead) or "%t has DIED! Soulstone has %r remaining!"
+            local plainDead = FormatAnnouncement(tpl, casterName, targetName, remStr, false)
+            local colorDead = "|cffff2222" .. FormatAnnouncement(tpl, casterName, targetName, remStr, false) .. "|r"
             SendGroupAnnouncement(plainDead, colorDead, currentSoulstone.isTest)
         end
     else
@@ -490,8 +556,12 @@ local function OnSoulstoneUpdate(self, elapsed)
                 { r = 0.20, g = 1.00, b = 0.20 },
                 618 -- Quest Complete / Gong sound
             )
-            local plainRes = string.format("Soulstone consumed by %s (Resurrected).", currentSoulstone.targetName)
-            local colorRes = string.format("Soulstone consumed by |cffffd100%s|r (Resurrected).", currentSoulstone.targetName)
+            local targetName = currentSoulstone.targetName or "Target"
+            local casterName = currentSoulstone.casterName or UnitName("player") or "Player"
+            if IsSecret(casterName) then casterName = "Player" end
+            local tpl = (ns.db and ns.db.ssMsgRes) or "Soulstone consumed by %t (Resurrected)."
+            local plainRes = FormatAnnouncement(tpl, casterName, targetName, "", false)
+            local colorRes = FormatAnnouncement(tpl, casterName, targetName, "", true)
             SendGroupAnnouncement(plainRes, colorRes, false)
             ns:Log("INFO", "SoulstoneTracker", "Soulstone consumed upon resurrection by " .. tostring(currentSoulstone.targetName))
             currentSoulstone = nil
@@ -531,8 +601,16 @@ local function OnSoulstoneUpdate(self, elapsed)
     end
 end
 
+function SoulstoneTracker:ResetAnnouncementTexts()
+    if not ns.db or not ns.defaultDB then return end
+    ns.db.ssMsgCast = ns.defaultDB.ssMsgCast
+    ns.db.ssMsgDead = ns.defaultDB.ssMsgDead
+    ns.db.ssMsgRes = ns.defaultDB.ssMsgRes
+    ns.db.ssMsgExpired = ns.defaultDB.ssMsgExpired
+end
+
 -------------------------------------------------------------------------------
--- Event Listener (UNIT_SPELLCAST_SUCCEEDED)
+-- Event Listener (UNIT_SPELLCAST_SUCCEEDED & GROUP_ROSTER_UPDATE)
 -------------------------------------------------------------------------------
 function SoulstoneTracker:Initialize()
     local _, playerClass = UnitClass("player")
@@ -544,7 +622,29 @@ function SoulstoneTracker:Initialize()
 
     local eventFrame = CreateFrame("Frame", "OneLock_SoulstoneTracker_EventFrame")
     eventFrame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+    eventFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
     eventFrame:SetScript("OnEvent", function(self, event, unit, castGUID, spellID)
+        if event == "GROUP_ROSTER_UPDATE" then
+            if currentSoulstone and not currentSoulstone.isTest then
+                local playerGUID = UnitGUID("player")
+                local isSelf = (currentSoulstone.targetGUID and playerGUID and not IsSecret(playerGUID) and currentSoulstone.targetGUID == playerGUID)
+                if not isSelf then
+                    local inGroup = (IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid())
+                    if not inGroup or not IsTargetInGroup(currentSoulstone.targetName, currentSoulstone.targetGUID) then
+                        local oldTarget = currentSoulstone.targetName
+                        currentSoulstone = nil
+                        isTestMode = false
+                        if SoulstoneTracker.hud then
+                            SoulstoneTracker.hud:Hide()
+                        end
+                        ns:Print(string.format("Soulstone tracking cleared (%s left party/raid).", tostring(oldTarget or "Target")))
+                        ns:Log("INFO", "SoulstoneTracker", "Cleared Soulstone tracking on GROUP_ROSTER_UPDATE for " .. tostring(oldTarget))
+                    end
+                end
+            end
+            return
+        end
+
         if event == "UNIT_SPELLCAST_SUCCEEDED" and unit == "player" then
             local isSoulstone = false
             if spellID and SOULSTONE_SPELLS[spellID] then
@@ -559,10 +659,13 @@ function SoulstoneTracker:Initialize()
             if isSoulstone then
                 local targetName = UnitName("target") or UnitName("player")
                 if IsSecret(targetName) then targetName = "Target" end
+                local pName = UnitName("player") or "Player"
+                if IsSecret(pName) then pName = "Player" end
 
                 currentSoulstone = {
                     targetName = targetName,
                     targetGUID = UnitGUID("target") or UnitGUID("player"),
+                    casterName = pName,
                     startTime = GetTime(),
                     expirationTime = GetTime() + SOULSTONE_DURATION,
                     isTest = false,
@@ -575,10 +678,9 @@ function SoulstoneTracker:Initialize()
                     SoulstoneTracker.hud:Show()
                 end
 
-                local pName = UnitName("player") or "Player"
-                if IsSecret(pName) then pName = "Player" end
-                local plainCast = string.format("%s Soulstoned %s 30 Minute Timer Started!", pName, targetName)
-                local colorCast = string.format("|cffffd100%s|r Soulstoned |cffffd100%s|r 30 Minute Timer Started!", pName, targetName)
+                local tpl = (ns.db and ns.db.ssMsgCast) or "%s Soulstoned %t 30 Minute Timer Started!"
+                local plainCast = FormatAnnouncement(tpl, pName, targetName, "30m 00s", false)
+                local colorCast = FormatAnnouncement(tpl, pName, targetName, "30m 00s", true)
                 SendGroupAnnouncement(plainCast, colorCast)
 
                 ns:Log("INFO", "SoulstoneTracker", "Soulstone cast on " .. tostring(targetName))

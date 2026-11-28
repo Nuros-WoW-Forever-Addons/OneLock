@@ -195,6 +195,63 @@ local function CreateColorSwatch(parent, labelText, getter, setter, onChange)
     return container
 end
 
+local function CreateEditBox(parent, labelText, getter, setter, labelWidth, boxWidth)
+    local container = CreateFrame("Frame", nil, parent)
+    container:SetSize(460, 26)
+
+    local label = container:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    label:SetPoint("LEFT", container, "LEFT", 0, 0)
+    label:SetWidth(labelWidth or 105)
+    label:SetJustifyH("LEFT")
+    label:SetText(labelText)
+
+    local boxFrame = CreateFrame("Frame", nil, container, backdropTemplate)
+    boxFrame:SetSize(boxWidth or 340, 22)
+    boxFrame:SetPoint("LEFT", label, "RIGHT", 6, 0)
+    ApplyBackdrop(boxFrame, {
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        tile = true, tileSize = 16, edgeSize = 10,
+        insets = { left = 2, right = 2, top = 2, bottom = 2 }
+    })
+    if boxFrame.SetBackdropColor then
+        boxFrame:SetBackdropColor(0.05, 0.04, 0.08, 0.90)
+        boxFrame:SetBackdropBorderColor(0.45, 0.30, 0.65, 0.85)
+    end
+
+    local edit = CreateFrame("EditBox", nil, boxFrame)
+    edit:SetPoint("TOPLEFT", boxFrame, "TOPLEFT", 6, -2)
+    edit:SetPoint("BOTTOMRIGHT", boxFrame, "BOTTOMRIGHT", -6, 2)
+    edit:SetFontObject("GameFontHighlightSmall")
+    edit:SetAutoFocus(false)
+    edit:SetMaxLetters(200)
+
+    local function UpdateText()
+        local val = getter() or ""
+        if edit:GetText() ~= val and not edit:HasFocus() then
+            edit:SetText(val)
+            edit:SetCursorPosition(0)
+        end
+    end
+
+    edit:SetScript("OnEnterPressed", function(self)
+        setter(self:GetText())
+        self:ClearFocus()
+    end)
+    edit:SetScript("OnEscapePressed", function(self)
+        UpdateText()
+        self:ClearFocus()
+    end)
+    edit:SetScript("OnEditFocusLost", function(self)
+        setter(self:GetText())
+    end)
+
+    container.Refresh = UpdateText
+    container:SetScript("OnShow", UpdateText)
+    UpdateText()
+    return container
+end
+
 local function CreateSoundSelector(parent, labelText, getSoundList, getIndex, setIndex, onTest)
     local container = CreateFrame("Frame", nil, parent)
     container:SetSize(460, 26)
@@ -539,6 +596,42 @@ local function PopulateControls(content, isStandalone)
     )
     cbAnnounceSS:SetPoint("TOPLEFT", content, "TOPLEFT", 6, curY)
     table.insert(refreshables, cbAnnounceSS)
+    curY = curY - 26
+
+    -- Customizable Soulstone Announcement Templates
+    local ssMsgHint = content:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    ssMsgHint:SetPoint("TOPLEFT", content, "TOPLEFT", 18, curY)
+    ssMsgHint:SetText("Placeholders: |cffffd100%t|r = Target, |cffffd100%s|r = Caster, |cffffd100%r|r = Remaining Time")
+    curY = curY - 20
+
+    local function AddSSMsgBox(labelText, dbKey, fallback)
+        local eb = CreateEditBox(content, labelText,
+            function() return (_G.OneLockShardsDB and _G.OneLockShardsDB[dbKey]) or fallback end,
+            function(val)
+                if _G.OneLockShardsDB then _G.OneLockShardsDB[dbKey] = val end
+                if _G.OneLock_Shards and _G.OneLock_Shards.db then _G.OneLock_Shards.db[dbKey] = val end
+            end,
+            98, 340
+        )
+        eb:SetPoint("TOPLEFT", content, "TOPLEFT", 18, curY)
+        table.insert(refreshables, eb)
+        curY = curY - 26
+    end
+
+    AddSSMsgBox("On Cast:", "ssMsgCast", "%s Soulstoned %t 30 Minute Timer Started!")
+    AddSSMsgBox("On Target Death:", "ssMsgDead", "%t has DIED! Soulstone has %r remaining!")
+    AddSSMsgBox("On Resurrect:", "ssMsgRes", "Soulstone consumed by %t (Resurrected).")
+    AddSSMsgBox("On Expire:", "ssMsgExpired", "%t Soulstone EXPIRED!")
+
+    local btnResetSSMsgs = CreateButton(content, "Reset Announcement Texts", 175, 22, function()
+        if _G.OneLock_Shards and _G.OneLock_Shards.SoulstoneTracker and _G.OneLock_Shards.SoulstoneTracker.ResetAnnouncementTexts then
+            _G.OneLock_Shards.SoulstoneTracker:ResetAnnouncementTexts()
+            for _, ctrl in ipairs(refreshables) do
+                if ctrl.Refresh then ctrl:Refresh() end
+            end
+        end
+    end)
+    btnResetSSMsgs:SetPoint("TOPLEFT", content, "TOPLEFT", 18, curY)
     curY = curY - 32
 
     -- Soul Shard Inventory Cap & Auto Delete
@@ -610,30 +703,6 @@ local function PopulateControls(content, isStandalone)
         end
     end)
     btnSortNow:SetPoint("TOPLEFT", content, "TOPLEFT", 6, curY)
-    curY = curY - 34
-
-    -- Auto-create character-specific purge macro (Warlock)
-    local cbAutoMacro = CreateCheckbox(content, "Auto-create Purge Macro under Character Macros (Warlock)",
-        function() return _G.OneLockShardsDB and _G.OneLockShardsDB.autoCreatePurgeMacro end,
-        function(v)
-            if _G.OneLockShardsDB then _G.OneLockShardsDB.autoCreatePurgeMacro = v end
-            if _G.OneLock_Shards and _G.OneLock_Shards.db then _G.OneLock_Shards.db.autoCreatePurgeMacro = v end
-            if v and _G.OneLock_Shards and _G.OneLock_Shards.ShardManager then
-                _G.OneLock_Shards.ShardManager:CheckAndCreatePurgeMacro(true)
-            end
-        end,
-        nil
-    )
-    cbAutoMacro:SetPoint("TOPLEFT", content, "TOPLEFT", 6, curY)
-    table.insert(refreshables, cbAutoMacro)
-    curY = curY - 30
-
-    local btnCreateMacro = CreateButton(content, "Create / Update Purge Macro Now", 220, 24, function()
-        if _G.OneLock_Shards and _G.OneLock_Shards.ShardManager then
-            _G.OneLock_Shards.ShardManager:CheckAndCreatePurgeMacro(true)
-        end
-    end)
-    btnCreateMacro:SetPoint("TOPLEFT", content, "TOPLEFT", 6, curY)
     curY = curY - 40
 
     -- ========================================================================

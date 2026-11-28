@@ -213,6 +213,16 @@ When picking up development on this addon:
 
 ## ✅ Recent Completed Work (Latest Spins)
 
+### Spin 0.1.21 (Custom Soulstone Announcements, Group-Leave Auto-Clear & Purge Macro UI Cleanup)
+- **Customizable Soulstone Announcement Texts (`OneLock_Shards/Core.lua`, `SoulstoneTracker.lua`, `OneLock_Timers/OptionsUI.lua`)**:
+  - Added `ssMsgCast`, `ssMsgDead`, `ssMsgRes`, and `ssMsgExpired` templates to `OneLockShardsDB` with `%t` (Target), `%s` (Caster), and `%r` (Remaining Time) token substitution via `FormatAnnouncement()`.
+  - Added 4 editable text boxes and a `Reset Announcement Texts` button in the `OneLock: Shards` options section.
+- **Auto-Clear Soulstone Tracker on Group Leave (`OneLock_Shards/SoulstoneTracker.lua`)**:
+  - Registered `GROUP_ROSTER_UPDATE` and implemented `IsTargetInGroup()`.
+  - Automatically clears and hides the active Soulstone bar when a non-self Soulstone target leaves the party/raid or the casting Warlock leaves the group.
+- **Purge Macro UI Cleanup (`OneLock_Timers/OptionsUI.lua`, `OneLock_Shards/Core.lua`)**:
+  - Removed the `Auto-create Purge Macro` checkbox, `Create / Update Purge Macro Now` button, and `/olshards macro` slash subcommand now that the Stones Ring center globe handles 1-click excess shard purging.
+
 ### Spin 0.1.20 (Diablo-Style Fillable Soul Shard Globe, Ring Color Pickers & Section Header Restyle)
 - **Diablo-Style Fillable Soul Shard Globe (`OneLock_Rings/Rings.lua`, `Textures/GlobeFill.tga`, `Textures/GlobeGlass.tga`)**:
   - Replaced the busy Soul Shard item icon on the Stones Ring center button with a 3D glass sphere backed by deep obsidian glass (`0.03, 0.02, 0.06`).

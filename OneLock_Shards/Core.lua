@@ -15,10 +15,13 @@ local defaultDB = {
     autoDeleteExcess = false,
     autoSortShards = false,
     sortTargetBag = 4,                  -- Bag 4 (Leftmost / Soul Bag)
-    autoCreatePurgeMacro = false,       -- Auto-create character-specific macro for Warlocks
     showSoulstoneBar = true,
     enableSoulstoneAlerts = true,
     announceSoulstone = true,
+    ssMsgCast = "%s Soulstoned %t 30 Minute Timer Started!",
+    ssMsgDead = "%t has DIED! Soulstone has %r remaining!",
+    ssMsgRes = "Soulstone consumed by %t (Resurrected).",
+    ssMsgExpired = "%t Soulstone EXPIRED!",
     locked = false,                     -- Movable by default
     soulstoneWidth = 180,
     soulstoneScale = 1.0,
@@ -29,6 +32,7 @@ local defaultDB = {
         y = 200,
     },
 }
+ns.defaultDB = defaultDB
 
 local function GetOneAddonChatFrame()
     local targetName = "OneAddon"
@@ -162,28 +166,17 @@ local function HandleSlashCommand(msg)
         ns:Log("INFO", "Settings", "Auto-sort toggled: " .. tostring(ns.db.autoSortShards))
     elseif cmd == "bag" or cmd == "targetbag" then
         local bagNum = tonumber(arg)
-        if bagNum and bagNum >= 0 and bagNum <= 4 then
+        if bagNum and bagNum >= 0 and bagNum <= 5 then
             ns.db.sortTargetBag = bagNum
-            local bName = (bagNum == 0 and "Backpack") or ("Bag " .. bagNum)
+            local bName = (bagNum == 0 and "Backpack") or (bagNum == 5 and "Reagent Bag") or ("Bag " .. bagNum)
             ns:Print(string.format("Soul Shard target bag set to |cffffd100%s|r (Bag ID: %d).", bName, bagNum))
         else
-            ns:Print("Usage: /olshards bag <0-4> (0 = Backpack, 4 = Leftmost Bag)")
+            ns:Print("Usage: /olshards bag <0-5> (0 = Backpack, 4 = Leftmost Bag, 5 = Reagent Bag)")
         end
     elseif cmd == "sort" or cmd == "sortnow" then
         if ns.ShardManager and ns.ShardManager.SortShards then
             ns.ShardManager:SortShards()
         end
-    elseif cmd == "macro" then
-        ns.db.autoCreatePurgeMacro = not ns.db.autoCreatePurgeMacro
-        if ns.db.autoCreatePurgeMacro then
-            ns:Print("Auto-create Purge Macro |cff44ff44ENABLED|r.")
-            if ns.ShardManager and ns.ShardManager.CheckAndCreatePurgeMacro then
-                ns.ShardManager:CheckAndCreatePurgeMacro(true)
-            end
-        else
-            ns:Print("Auto-create Purge Macro |cffff4444DISABLED|r.")
-        end
-        ns:Log("INFO", "Settings", "Auto-create macro toggled: " .. tostring(ns.db.autoCreatePurgeMacro))
     elseif cmd == "cleanup" or cmd == "purge" then
         if ns.ShardManager and ns.ShardManager.PurgeOneExcessShard then
             ns.ShardManager:PurgeOneExcessShard()
@@ -217,11 +210,9 @@ local function HandleSlashCommand(msg)
         print("  |cffffd100/olshards cap <1-32>|r — Set soul shard inventory cap")
         print("  |cffffd100/olshards autodelete|r — Toggle out-of-combat cap alert")
         print("  |cffffd100/olshards autosort|r — Toggle auto-sorting shards into target bag")
-        print("  |cffffd100/olshards bag <0-4>|r — Set target bag slot (0 = Backpack, 4 = Leftmost)")
+        print("  |cffffd100/olshards bag <0-5>|r — Set target bag slot (0 = Backpack, 4 = Leftmost, 5 = Reagent)")
         print("  |cffffd100/olshards sort|r — Sort Soul Shards into designated bag now")
-        print("  |cffffd100/olshards macro|r — Toggle auto-creation of character purge macro")
         print("  |cffffd100/olshards purge|r — Purge 1 excess soul shard now")
-        print("  |cffffd100/click OneLockPurgeShards|r — Macro keybind command to purge 1 excess shard")
     end
 end
 
