@@ -59,6 +59,91 @@ local function GetMaxPlayerBag()
         or 5
 end
 
+local function IsSoulBag(bagID)
+    if not bagID or bagID <= 0 then return false end
+
+    if C_Container and C_Container.GetContainerNumFreeSlots then
+        local ok, _, bagFamily = pcall(C_Container.GetContainerNumFreeSlots, bagID)
+        if ok and bagFamily and bagFamily > 0 then
+            if bit and bit.band and bit.band(bagFamily, 4) ~= 0 then
+                return true
+            elseif bagFamily == 4 then
+                return true
+            end
+        end
+    end
+
+    if C_Container and C_Container.ContainerIDToInventoryID and _G.GetInventoryItemID and C_Item and C_Item.GetItemInfoInstant then
+        local okInv, invID = pcall(C_Container.ContainerIDToInventoryID, bagID)
+        if okInv and invID then
+            local itemID = _G.GetInventoryItemID("player", invID)
+            if itemID then
+                local _, _, _, _, _, classID, subClassID = C_Item.GetItemInfoInstant(itemID)
+                if classID == 1 and subClassID == 1 then
+                    return true
+                end
+            end
+        end
+    end
+
+    return false
+end
+
+local lastSoulBagTotal = nil
+
+function ShardManager:GetEquippedSoulBags()
+    local soulBags = {}
+    local totalSlots = 0
+    local maxBag = GetMaxPlayerBag()
+    for bag = 1, maxBag do
+        local slots = GetNumSlots(bag)
+        if slots and slots > 0 and IsSoulBag(bag) then
+            soulBags[bag] = slots
+            totalSlots = totalSlots + slots
+        end
+    end
+    return soulBags, totalSlots
+end
+
+function ShardManager:SyncSoulBags(announce)
+    local _, totalSlots = self:GetEquippedSoulBags()
+
+    if lastSoulBagTotal == nil then
+        lastSoulBagTotal = totalSlots
+        if totalSlots > 0 then
+            if ns.db then ns.db.maxShards = totalSlots end
+            if _G.OneLockShardsDB then _G.OneLockShardsDB.maxShards = totalSlots end
+        end
+        return totalSlots
+    end
+
+    if totalSlots ~= lastSoulBagTotal then
+        if totalSlots < lastSoulBagTotal then
+            local removedSize = lastSoulBagTotal - totalSlots
+            local newMax = totalSlots > 0 and totalSlots or math.max(0, ((ns.db and ns.db.maxShards) or lastSoulBagTotal) - removedSize)
+            if ns.db then ns.db.maxShards = newMax end
+            if _G.OneLockShardsDB then _G.OneLockShardsDB.maxShards = newMax end
+            if announce then
+                ns:Print(string.format("Soul Bag (%d slots) removed. Max Soul Shards adjusted to |cffffd100%d|r.", removedSize, newMax))
+            end
+        else
+            if ns.db then ns.db.maxShards = totalSlots end
+            if _G.OneLockShardsDB then _G.OneLockShardsDB.maxShards = totalSlots end
+            if announce then
+                ns:Print(string.format("Soul Bag detected (%d total slots). Max Soul Shards set to |cffffd100%d|r.", totalSlots, totalSlots))
+            end
+        end
+        lastSoulBagTotal = totalSlots
+
+        local optWin = _G["OneLockOptionsFrame"]
+        if optWin and optWin:IsShown() and optWin.content and optWin.content.RefreshAll then
+            optWin.content:RefreshAll()
+        end
+    end
+
+    return totalSlots
+end
+
 function ShardManager:ScanBags()
     local count = 0
     local shardLocations = {} -- list of { bag = bag, slot = slot }
@@ -169,18 +254,24 @@ function ShardManager:PurgeOneExcessShard()
         return false
     end
 
-    -- Find the last excess Soul Shard (highest bag, highest slot)
+    -- Find the last excess Soul Shard in non-Soul Bags (Soul Bags are protected)
+    local soulBags = self:GetEquippedSoulBags()
     local loc = nil
     for i = #self.shardLocations, 1, -1 do
         local candidate = self.shardLocations[i]
-        local itemId = GetItemID(candidate.bag, candidate.slot)
-        if itemId == SOUL_SHARD_ITEM_ID then
-            loc = candidate
-            break
+        if not soulBags[candidate.bag] then
+            local itemId = GetItemID(candidate.bag, candidate.slot)
+            if itemId == SOUL_SHARD_ITEM_ID then
+                loc = candidate
+                break
+            end
         end
     end
 
-    if not loc then return false end
+    if not loc then
+        ns:Print("All Soul Shards are inside Soul Bags (protected from purge).")
+        return false
+    end
 
     ClearCursor()
     PickupItem(loc.bag, loc.slot)
@@ -443,10 +534,18 @@ function ShardManager:Initialize()
     eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
     eventFrame:RegisterEvent("BAG_UPDATE")
     eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
+    eventFrame:RegisterEvent("BAG_CONTAINER_UPDATE")
     eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 
     eventFrame:SetScript("OnEvent", function(self, event)
-        if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" or event == "BAG_UPDATE" or event == "BAG_UPDATE_DELAYED" then
+        if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+            ShardManager:SyncSoulBags(false)
+            ShardManager:ScanBags()
+            if _G.OneLock_Rings and _G.OneLock_Rings.Rings and _G.OneLock_Rings.Rings.UpdateStones then
+                _G.OneLock_Rings.Rings:UpdateStones()
+            end
+        elseif event == "BAG_UPDATE" or event == "BAG_UPDATE_DELAYED" or event == "BAG_CONTAINER_UPDATE" then
+            ShardManager:SyncSoulBags(true)
             ShardManager:ScanBags()
             if _G.OneLock_Rings and _G.OneLock_Rings.Rings and _G.OneLock_Rings.Rings.UpdateStones then
                 _G.OneLock_Rings.Rings:UpdateStones()

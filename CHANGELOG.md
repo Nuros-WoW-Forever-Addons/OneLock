@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Soul Bag Auto-Detection & Cap Sync (`OneLock_Shards/ShardManager.lua`)**:
+  - Automatically detects equipped Soul Bags across slots `1–5` and sets **Max Soul Shards Cap** to the sum of their slots.
+  - Displays a chat notification and adjusts the cap whenever a Soul Bag is equipped or unequipped.
+- **Soul Bag Purge Protection (`OneLock_Shards/ShardManager.lua`)**:
+  - `PurgeOneExcessShard()` now skips all equipped Soul Bags so shards inside Soul Bags are never deleted.
+
+### Added
 - **Healthstone Auto-Trade & Custom Click Keybinds (`OneLock_Rings/Core.lua`, `Rings.lua`, `OneLock_Timers/OptionsUI.lua`)**:
   - Added customizable click-modifier keybinds in `/ol` under **OneLock: Rings** for **Trade Healthstone** (default `Left-Click`), **Create Healthstone** (default `Right-Click`), and **Use Healthstone** (default `Shift + Left-Click`), with automatic swap on collision.
   - Trading initiates trade with your friendly target and automatically places your highest-rank Healthstone into Trade Slot 1 when the trade window opens (`TRADE_SHOW`).

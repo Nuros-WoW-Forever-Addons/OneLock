@@ -213,6 +213,14 @@ When picking up development on this addon:
 
 ## ✅ Recent Completed Work (Latest Spins)
 
+### Spin 0.1.26 (Soul Bag Auto-Detection, Cap Sync & Purge Protection)
+- **Soul Bag Auto-Detection & `maxShards` Sync (`OneLock_Shards/ShardManager.lua`)**:
+  - Added `IsSoulBag(bagID)`, `GetEquippedSoulBags()`, and `SyncSoulBags(announce)` checking container family bit `4` (`C_Container.GetContainerNumFreeSlots`) and item subclass (`classID == 1, subClassID == 1`) across bag slots `1–5`.
+  - Automatically sets `maxShards` to the sum of equipped Soul Bag slots when 1 or more Soul Bags are equipped.
+  - Notifies the user in chat when a Soul Bag is removed (`"Soul Bag (X slots) removed. Max Soul Shards adjusted to Y."`) and adjusts `maxShards` accordingly.
+- **Soul Bag Purge Protection (`OneLock_Shards/ShardManager.lua`)**:
+  - Updated `PurgeOneExcessShard()` to skip all equipped Soul Bags, purging excess Soul Shards exclusively from regular bags.
+
 ### Spin 0.1.25 (Healthstone Auto-Trade & Custom Click Keybinds)
 - **Healthstone Trade, Create & Use Click Bindings (`OneLock_Rings/Core.lua`, `Rings.lua`, `OneLock_Timers/OptionsUI.lua`)**:
   - Added `hsBindTrade` (`"LEFT"`), `hsBindCreate` (`"RIGHT"`), and `hsBindUse` (`"SHIFT-LEFT"`) to `OneLockRingsDB`.
