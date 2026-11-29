@@ -209,51 +209,165 @@ function ns:UpdateGridOverlay(forceHide)
     end
 end
 
-function ns:SnapAnchorToGrid(anchor)
-    if not anchor then return "CENTER", "CENTER", 0, 0 end
-    if ns.db and ns.db.snapToGrid then
-        local gSize = ns.db.gridSize or 20
-        if gSize > 0 then
-            -- Snap using the visible frame's TOPLEFT corner in UIParent coordinates
-            local targetFrame = (anchor.shadowBox and anchor.shadowBox:IsShown()) and anchor.shadowBox or anchor
-            local uiScale = UIParent:GetEffectiveScale() or 1
-            local targetScale = (targetFrame:GetEffectiveScale() or uiScale) / uiScale
-            local anchorScale = (anchor:GetEffectiveScale() or uiScale) / uiScale
+local snapHighlightFrame = nil
 
-            local left = targetFrame:GetLeft()
-            local top = targetFrame:GetTop()
-            local acx, acy = anchor:GetCenter()
+local function ComputeSmartSnapForAnchor(anchor)
+    if not anchor then return nil end
+    local gSize = (ns.db and ns.db.gridSize) or 20
+    if gSize <= 0 then return nil end
 
-            local uWidth = UIParent:GetWidth() or (GetScreenWidth and GetScreenWidth()) or 1024
-            local uHeight = UIParent:GetHeight() or (GetScreenHeight and GetScreenHeight()) or 768
-            local uCenterX = uWidth / 2
-            local uCenterY = uHeight / 2
+    local targetFrame = (anchor.shadowBox and anchor.shadowBox:IsShown()) and anchor.shadowBox or anchor
+    local uiScale = UIParent:GetEffectiveScale() or 1
+    local targetScale = (targetFrame:GetEffectiveScale() or uiScale) / uiScale
+    if targetScale <= 0 then targetScale = 1 end
 
-            if left and top and acx and acy then
-                local leftUI = left * targetScale
-                local topUI = top * targetScale
-                local acxUI = acx * anchorScale
-                local acyUI = acy * anchorScale
+    local left = targetFrame:GetLeft()
+    local top = targetFrame:GetTop()
+    if not left or not top then return nil end
 
-                local dx = leftUI - uCenterX
-                local dy = topUI - uCenterY
-                local snappedLeftUI = uCenterX + math.floor((dx / gSize) + 0.5) * gSize
-                local snappedTopUI = uCenterY + math.floor((dy / gSize) + 0.5) * gSize
+    local uWidth = UIParent:GetWidth() or (GetScreenWidth and GetScreenWidth()) or 1024
+    local uHeight = UIParent:GetHeight() or (GetScreenHeight and GetScreenHeight()) or 768
+    local uCenterX = uWidth / 2
+    local uCenterY = uHeight / 2
 
-                local shiftX = snappedLeftUI - leftUI
-                local shiftY = snappedTopUI - topUI
+    local leftUI = left * targetScale
+    local topUI = top * targetScale
+    local wUI = (targetFrame:GetWidth() or 0) * targetScale
+    local hUI = (targetFrame:GetHeight() or 0) * targetScale
 
-                local finalX = ((acxUI + shiftX) - uCenterX) / anchorScale
-                local finalY = ((acyUI + shiftY) - uCenterY) / anchorScale
-
-                anchor:ClearAllPoints()
-                anchor:SetPoint("CENTER", UIParent, "CENTER", finalX, finalY)
-                return "CENTER", "CENTER", finalX, finalY
-            end
+    -- Evaluate Left, Center-X, and Right edges against vertical grid lines
+    local bestDx = 0
+    local bestGridX = uCenterX
+    local minDistX = math.huge
+    local xOffsets = (wUI > 0) and { 0, wUI / 2, wUI } or { 0 }
+    for _, dx in ipairs(xOffsets) do
+        local px = leftUI + dx
+        local gridX = uCenterX + math.floor(((px - uCenterX) / gSize) + 0.5) * gSize
+        local dist = math.abs(px - gridX)
+        if dist < minDistX then
+            minDistX = dist
+            bestDx = dx
+            bestGridX = gridX
         end
     end
+
+    -- Evaluate Top, Center-Y, and Bottom edges against horizontal grid lines
+    local bestDy = 0
+    local bestGridY = uCenterY
+    local minDistY = math.huge
+    local yOffsets = (hUI > 0) and { 0, -hUI / 2, -hUI } or { 0 }
+    for _, dy in ipairs(yOffsets) do
+        local py = topUI + dy
+        local gridY = uCenterY + math.floor(((py - uCenterY) / gSize) + 0.5) * gSize
+        local dist = math.abs(py - gridY)
+        if dist < minDistY then
+            minDistY = dist
+            bestDy = dy
+            bestGridY = gridY
+        end
+    end
+
+    local shiftX = bestGridX - (leftUI + bestDx)
+    local shiftY = bestGridY - (topUI + bestDy)
+    local lineOffsetX = bestGridX - uCenterX
+    local lineOffsetY = bestGridY - uCenterY
+
+    return shiftX, shiftY, lineOffsetX, lineOffsetY
+end
+
+local function UpdateSnapHighlightForAnchor(anchor)
+    if not snapHighlightFrame or not anchor then return end
+    if not ns.db or not ns.db.snapToGrid then
+        snapHighlightFrame:Hide()
+        return
+    end
+
+    local _, _, lineOffsetX, lineOffsetY = ComputeSmartSnapForAnchor(anchor)
+    if lineOffsetX and lineOffsetY then
+        snapHighlightFrame.lineV:ClearAllPoints()
+        snapHighlightFrame.lineV:SetPoint("TOP", snapHighlightFrame, "TOP", lineOffsetX, 0)
+        snapHighlightFrame.lineV:SetPoint("BOTTOM", snapHighlightFrame, "BOTTOM", lineOffsetX, 0)
+
+        snapHighlightFrame.lineH:ClearAllPoints()
+        snapHighlightFrame.lineH:SetPoint("LEFT", snapHighlightFrame, "LEFT", 0, lineOffsetY)
+        snapHighlightFrame.lineH:SetPoint("RIGHT", snapHighlightFrame, "RIGHT", 0, lineOffsetY)
+
+        snapHighlightFrame:Show()
+    else
+        snapHighlightFrame:Hide()
+    end
+end
+
+function ns:StartSnapDragTracking(anchor)
+    if not ns.db or not ns.db.snapToGrid then return end
+    if not anchor then return end
+
+    if not snapHighlightFrame then
+        snapHighlightFrame = CreateFrame("Frame", "OneLockSnapHighlightFrame", UIParent)
+        snapHighlightFrame:SetAllPoints(UIParent)
+        snapHighlightFrame:SetFrameStrata("BACKGROUND")
+        snapHighlightFrame:SetFrameLevel(2)
+
+        local lineV = snapHighlightFrame:CreateTexture(nil, "OVERLAY")
+        lineV:SetWidth(2)
+        lineV:SetColorTexture(1.0, 0.15, 0.15, 0.9)
+        snapHighlightFrame.lineV = lineV
+
+        local lineH = snapHighlightFrame:CreateTexture(nil, "OVERLAY")
+        lineH:SetHeight(2)
+        lineH:SetColorTexture(1.0, 0.15, 0.15, 0.9)
+        snapHighlightFrame.lineH = lineH
+    end
+
+    snapHighlightFrame.trackedAnchor = anchor
+    snapHighlightFrame:SetScript("OnUpdate", function(self)
+        if not self.trackedAnchor then
+            ns:StopSnapDragTracking()
+            return
+        end
+        UpdateSnapHighlightForAnchor(self.trackedAnchor)
+    end)
+    UpdateSnapHighlightForAnchor(anchor)
+end
+
+function ns:StopSnapDragTracking()
+    if snapHighlightFrame then
+        snapHighlightFrame.trackedAnchor = nil
+        snapHighlightFrame:SetScript("OnUpdate", nil)
+        snapHighlightFrame:Hide()
+    end
+end
+
+function ns:SnapAnchorToGrid(anchor)
+    if not anchor then return "TOPLEFT", "TOPLEFT", 0, 0 end
+
+    local uiScale = UIParent:GetEffectiveScale() or 1
+    local anchorScale = (anchor:GetEffectiveScale() or uiScale) / uiScale
+    if anchorScale <= 0 then anchorScale = 1 end
+
+    local anchorLeft = anchor:GetLeft()
+    local anchorTop = anchor:GetTop()
+    local uHeight = UIParent:GetHeight() or (GetScreenHeight and GetScreenHeight()) or 768
+
+    if anchorLeft and anchorTop then
+        local shiftX, shiftY = 0, 0
+        if ns.db and ns.db.snapToGrid then
+            local sx, sy = ComputeSmartSnapForAnchor(anchor)
+            if sx and sy then
+                shiftX, shiftY = sx, sy
+            end
+        end
+
+        local finalX = math.floor((anchorLeft + (shiftX / anchorScale)) * 100 + 0.5) / 100
+        local finalY = math.floor(((anchorTop - (uHeight / anchorScale)) + (shiftY / anchorScale)) * 100 + 0.5) / 100
+
+        anchor:ClearAllPoints()
+        anchor:SetPoint("TOPLEFT", UIParent, "TOPLEFT", finalX, finalY)
+        return "TOPLEFT", "TOPLEFT", finalX, finalY
+    end
+
     local point, _, relPoint, x, y = anchor:GetPoint()
-    return point or "CENTER", relPoint or "CENTER", x or 0, y or 0
+    return point or "TOPLEFT", relPoint or "TOPLEFT", x or 0, y or 0
 end
 
 -------------------------------------------------------------------------------
@@ -440,8 +554,13 @@ end
 local eventFrame = CreateFrame("Frame", "OneLock_Timers_EventFrame")
 eventFrame:RegisterEvent("ADDON_LOADED")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
+eventFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 
 eventFrame:SetScript("OnEvent", function(self, event, arg1)
+    if event == "PLAYER_REGEN_DISABLED" then
+        ns:StopSnapDragTracking()
+        return
+    end
     if event == "ADDON_LOADED" and arg1 == addonName then
         InitDB()
         PurgeFromMovableFrames()

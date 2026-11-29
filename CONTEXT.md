@@ -7,7 +7,7 @@
 ## 🎯 Overview & Scope
 
 - **Addon Suite**: OneLock (Modular Warlock Suite)
-- **Current Version**: 0.1.13
+- **Current Version**: 0.1.14
 - **Suite**: Independent Warlock suite in the `Nuros-WoW-Forever-Addons` ecosystem
 - **GitHub Repository**:
   - Exists: TRUE (`https://github.com/Nuros-WoW-Forever-Addons/OneLock`)
@@ -212,6 +212,10 @@ When picking up development on this addon:
 ---
 
 ## ✅ Recent Completed Work (Latest Spins)
+
+### Spin 0.1.27 (Smart Corner/Center Grid Snapping, Red Snap-Line Highlights & TOPLEFT Persistence)
+- Updated `SnapAnchorToGrid(anchor)` in `OneLock_Timers/Core.lua` to test all 4 corners and Center against the center-anchored grid and always save resulting coordinates as `TOPLEFT` with 2-decimal precision.
+- Added `StartSnapDragTracking(anchor)` / `StopSnapDragTracking()` (`OneLockSnapHighlightFrame`) and wired it into all 7 drag handlers across `Display.lua`, `Alerts.lua`, `SoulstoneTracker.lua`, and `Rings.lua` (plus `PLAYER_REGEN_DISABLED` cleanup).
 
 ### Spin 0.1.26 (Soul Bag Auto-Detection, Cap Sync & Purge Protection)
 - **Soul Bag Auto-Detection & `maxShards` Sync (`OneLock_Shards/ShardManager.lua`)**:

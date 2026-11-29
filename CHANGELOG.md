@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Smart Corner & Center Grid Snapping, Red Snap-Line Highlights & `TOPLEFT` Persistence (`OneLock_Timers/Core.lua`, `Display.lua`, `Alerts.lua`, `SoulstoneTracker.lua`, `Rings.lua`)**:
+  - Updated `SnapAnchorToGrid(anchor)` to evaluate all 4 corners and the Center of the dragged frame/shadow box against the center-anchored grid, snapping whichever edge/center is nearest.
+  - Always converts and stores anchor positions as `TOPLEFT` coordinates (`point = "TOPLEFT"`, `relativePoint = "TOPLEFT"`) with 2-decimal precision.
+  - Added `StartSnapDragTracking(anchor)` / `StopSnapDragTracking()` (`OneLockSnapHighlightFrame`) to highlight the target vertical and horizontal grid lines in bright red while dragging.
+
+### Added
 - **Soul Bag Auto-Detection & Cap Sync (`OneLock_Shards/ShardManager.lua`)**:
   - Automatically detects equipped Soul Bags across slots `1–5` and sets **Max Soul Shards Cap** to the sum of their slots.
   - Displays a chat notification and adjusts the cap whenever a Soul Bag is equipped or unequipped.

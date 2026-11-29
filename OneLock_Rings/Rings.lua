@@ -670,9 +670,17 @@ local function CreateStonesRing()
 
     shadowBox:EnableMouse(true)
     shadowBox:RegisterForDrag("LeftButton")
-    shadowBox:SetScript("OnDragStart", function(self) anchor:StartMoving() end)
+    shadowBox:SetScript("OnDragStart", function(self)
+        anchor:StartMoving()
+        if _G.OneLock_Timers and _G.OneLock_Timers.StartSnapDragTracking then
+            _G.OneLock_Timers:StartSnapDragTracking(anchor)
+        end
+    end)
     shadowBox:SetScript("OnDragStop", function(self)
         anchor:StopMovingOrSizing()
+        if _G.OneLock_Timers and _G.OneLock_Timers.StopSnapDragTracking then
+            _G.OneLock_Timers:StopSnapDragTracking()
+        end
         local point, relPoint, x, y
         if _G.OneLock_Timers and _G.OneLock_Timers.SnapAnchorToGrid then
             point, relPoint, x, y = _G.OneLock_Timers:SnapAnchorToGrid(anchor)
@@ -900,9 +908,17 @@ local function CreateDemonsRing()
 
     shadowBox:EnableMouse(true)
     shadowBox:RegisterForDrag("LeftButton")
-    shadowBox:SetScript("OnDragStart", function(self) anchor:StartMoving() end)
+    shadowBox:SetScript("OnDragStart", function(self)
+        anchor:StartMoving()
+        if _G.OneLock_Timers and _G.OneLock_Timers.StartSnapDragTracking then
+            _G.OneLock_Timers:StartSnapDragTracking(anchor)
+        end
+    end)
     shadowBox:SetScript("OnDragStop", function(self)
         anchor:StopMovingOrSizing()
+        if _G.OneLock_Timers and _G.OneLock_Timers.StopSnapDragTracking then
+            _G.OneLock_Timers:StopSnapDragTracking()
+        end
         local point, relPoint, x, y
         if _G.OneLock_Timers and _G.OneLock_Timers.SnapAnchorToGrid then
             point, relPoint, x, y = _G.OneLock_Timers:SnapAnchorToGrid(anchor)

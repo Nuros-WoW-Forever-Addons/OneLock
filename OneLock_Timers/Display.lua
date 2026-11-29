@@ -98,10 +98,12 @@ local function CreateMasterAnchor()
 
     shadowBox:SetScript("OnDragStart", function(self)
         anchor:StartMoving()
+        if ns.StartSnapDragTracking then ns:StartSnapDragTracking(anchor) end
     end)
 
     shadowBox:SetScript("OnDragStop", function(self)
         anchor:StopMovingOrSizing()
+        if ns.StopSnapDragTracking then ns:StopSnapDragTracking() end
         local point, relPoint, x, y
         if ns.SnapAnchorToGrid then
             point, relPoint, x, y = ns:SnapAnchorToGrid(anchor)
@@ -178,10 +180,12 @@ local function AcquireHeader()
         header:SetScript("OnDragStart", function(self)
             if not ns.db.locked then
                 Display.anchor:StartMoving()
+                if ns.StartSnapDragTracking then ns:StartSnapDragTracking(Display.anchor) end
             end
         end)
         header:SetScript("OnDragStop", function(self)
             Display.anchor:StopMovingOrSizing()
+            if ns.StopSnapDragTracking then ns:StopSnapDragTracking() end
             local point, relPoint, x, y
             if ns.SnapAnchorToGrid then
                 point, relPoint, x, y = ns:SnapAnchorToGrid(Display.anchor)
