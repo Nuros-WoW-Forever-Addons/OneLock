@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Highest-Rank Stone Creation & Tooltip Rank Display (`OneLock_Rings/Rings.lua`)**:
-  - Added `ResolveHighestStoneCreateSpell()` so Right-Click automatically binds to the highest learned rank of Firestone, Healthstone, Soulstone, and Spellstone.
+  - Added `ResolveHighestStoneCreateSpell()` scanning active learned spellbook slots by exact `spellID` so Right-Click binds to your true highest learned rank of Firestone, Healthstone, Soulstone, and Spellstone.
   - Updated stone button tooltips to display both the highest rank currently in bags (**Left-Click**) and the exact stone level/rank that will be created (**Right-Click**).
 
 ### Added

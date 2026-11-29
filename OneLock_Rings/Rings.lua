@@ -467,41 +467,51 @@ local function CreateCircularSecureButton(parent, name, size, isCenter, isGlobe)
 end
 
 local function ResolveHighestStoneCreateSpell(btn)
-    if not btn then return nil, nil end
+    if not btn or not C_SpellBook then return nil, nil end
+
+    local rankById = {}
     if btn.createRanks then
-        for _, entry in ipairs(btn.createRanks) do
-            if IsSpellKnownSafe(entry.id) then
-                return entry.id, entry.label
-            end
+        for idx, entry in ipairs(btn.createRanks) do
+            rankById[entry.id] = { idx = idx, label = entry.label }
         end
     end
-    -- Fallback: scan player spellbook for active spell matching btn.spellName
-    if btn.spellName and C_SpellBook then
-        local bank = (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or 0
-        local foundId, foundLabel = nil, nil
-        for i = 1, 200 do
-            if C_SpellBook.GetSpellBookItemInfo then
-                local ok, info = pcall(C_SpellBook.GetSpellBookItemInfo, i, bank)
-                if ok and info and not info.isOffSpec then
-                    local it = info.itemType
-                    local isActive = (it == 1 or it == "SPELL" or (Enum and Enum.SpellBookItemType and it == Enum.SpellBookItemType.Spell))
-                    if isActive and info.name and info.name:find(btn.spellName, 1, true) then
-                        foundId = info.spellID
+
+    local bank = (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or 0
+    local bestIdx, bestId, bestLabel = nil, nil, nil
+    local fallbackId, fallbackLabel = nil, nil
+
+    for i = 1, 200 do
+        if C_SpellBook.GetSpellBookItemInfo then
+            local ok, info = pcall(C_SpellBook.GetSpellBookItemInfo, i, bank)
+            if ok and info and not info.isOffSpec then
+                local it = info.itemType
+                local isActive = (it == 1 or it == "SPELL" or (Enum and Enum.SpellBookItemType and it == Enum.SpellBookItemType.Spell))
+                if isActive then
+                    local rankInfo = info.spellID and rankById[info.spellID]
+                    if rankInfo then
+                        if not bestIdx or rankInfo.idx < bestIdx then
+                            bestIdx = rankInfo.idx
+                            bestId = info.spellID
+                            bestLabel = rankInfo.label
+                        end
+                    elseif btn.spellName and info.name and info.name:find(btn.spellName, 1, true) then
+                        fallbackId = info.spellID
                         local sub = C_Spell and C_Spell.GetSpellSubtext and info.spellID and C_Spell.GetSpellSubtext(info.spellID)
                         if sub and sub ~= "" then
-                            foundLabel = string.format("%s (%s)", info.name, sub)
+                            fallbackLabel = string.format("%s (%s)", info.name, sub)
                         else
-                            foundLabel = info.name
+                            fallbackLabel = info.name
                         end
                     end
                 end
             end
         end
-        if foundId or foundLabel then
-            return foundId, foundLabel
-        end
     end
-    return nil, nil
+
+    if bestId then
+        return bestId, bestLabel
+    end
+    return fallbackId, fallbackLabel
 end
 
 local function GetItemNameSafe(itemId)
