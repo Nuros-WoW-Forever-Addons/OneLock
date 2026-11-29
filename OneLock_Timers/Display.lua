@@ -457,9 +457,8 @@ function Display:UpdateBars()
     local sourceData = (ns.isTestMode and testTimerCache) or ns.activeTimers
     if not sourceData then return end
 
-    -- Extract and sort target entries
+    -- Extract and sort target entries (only units with active tracked DoTs/CCs)
     local targetList = {}
-    local hasCurrentTargetInList = false
     for key, target in pairs(sourceData) do
         local hasSpells = false
         for _ in pairs(target.spells) do
@@ -469,31 +468,7 @@ function Display:UpdateBars()
 
         if hasSpells then
             target.key = key
-            if (target.key == "target") or (target.isTarget == true) or IsSameGUID(currentTargetGUID, target.guid or target.key) then
-                hasCurrentTargetInList = true
-            end
             table.insert(targetList, target)
-        end
-    end
-
-    -- Always show [Target] <mob name> header at the top when targeting a live unit (even before DoTs are applied)
-    if not ns.isTestMode and db.showTargetHeader and not hasCurrentTargetInList then
-        local okExists, exists = pcall(UnitExists, "target")
-        local okDead, isDead = pcall(UnitIsDead, "target")
-        if okExists and not (issecretvalue and issecretvalue(exists)) and exists
-           and not (okDead and not (issecretvalue and issecretvalue(isDead)) and isDead == true) then
-            local okName, tName = pcall(UnitName, "target")
-            if not okName or not tName or (issecretvalue and issecretvalue(tName)) then
-                tName = "Target"
-            end
-            table.insert(targetList, 1, {
-                key = "target",
-                guid = currentTargetGUID,
-                name = tName,
-                lastSeen = GetTime(),
-                isTarget = true,
-                spells = {},
-            })
         end
     end
 
