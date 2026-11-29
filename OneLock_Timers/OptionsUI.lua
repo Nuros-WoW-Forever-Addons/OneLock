@@ -681,6 +681,9 @@ local function PopulateControls(content, isStandalone)
         function(v)
             if _G.OneLockShardsDB then _G.OneLockShardsDB.maxShards = v end
             if _G.OneLock_Shards and _G.OneLock_Shards.db then _G.OneLock_Shards.db.maxShards = v end
+            if _G.OneLock_Rings and _G.OneLock_Rings.Rings and _G.OneLock_Rings.Rings.UpdateStones then
+                _G.OneLock_Rings.Rings:UpdateStones()
+            end
         end,
         "%d",
         nil

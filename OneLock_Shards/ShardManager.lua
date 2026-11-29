@@ -439,13 +439,18 @@ function ShardManager:Initialize()
     end
 
     local eventFrame = CreateFrame("Frame", "OneLock_Shards_ManagerFrame")
+    eventFrame:RegisterEvent("PLAYER_LOGIN")
+    eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
     eventFrame:RegisterEvent("BAG_UPDATE")
     eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
     eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 
     eventFrame:SetScript("OnEvent", function(self, event)
-        if event == "BAG_UPDATE" or event == "BAG_UPDATE_DELAYED" then
+        if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" or event == "BAG_UPDATE" or event == "BAG_UPDATE_DELAYED" then
             ShardManager:ScanBags()
+            if _G.OneLock_Rings and _G.OneLock_Rings.Rings and _G.OneLock_Rings.Rings.UpdateStones then
+                _G.OneLock_Rings.Rings:UpdateStones()
+            end
             if event == "BAG_UPDATE_DELAYED" and ns.db and ns.db.autoSortShards and not isSorting and not InCombatLockdown() and not CursorHasItem() then
                 ShardManager:SortShards()
             end

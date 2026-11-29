@@ -328,8 +328,8 @@ local function CountItemsInBags(itemIdList)
 end
 
 local function GetSoulShardCount()
-    if _G.OneLock_Shards and _G.OneLock_Shards.ShardManager and _G.OneLock_Shards.ShardManager.GetShardCount then
-        return _G.OneLock_Shards.ShardManager:GetShardCount()
+    if _G.OneLock_Shards and _G.OneLock_Shards.ShardManager and _G.OneLock_Shards.ShardManager.ScanBags then
+        return _G.OneLock_Shards.ShardManager:ScanBags()
     end
     local count = 0
     local maxBag = GetMaxPlayerBag()
@@ -1400,6 +1400,8 @@ function Rings:Initialize()
     self:ApplySettings()
 
     local eventFrame = CreateFrame("Frame", "OneLock_Rings_EventFrame")
+    eventFrame:RegisterEvent("PLAYER_LOGIN")
+    eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
     eventFrame:RegisterEvent("BAG_UPDATE")
     eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
     eventFrame:RegisterEvent("SPELL_UPDATE_COOLDOWN")
@@ -1433,6 +1435,17 @@ function Rings:Initialize()
             return
         elseif event == "TRADE_CLOSED" or event == "TRADE_REQUEST_CANCEL" then
             pendingHealthstoneTrade = nil
+            return
+        elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+            Rings:ApplySettings()
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0.5, function()
+                    Rings:ApplySettings()
+                end)
+                C_Timer.After(1.5, function()
+                    Rings:ApplySettings()
+                end)
+            end
             return
         end
         Rings:UpdateStones()
