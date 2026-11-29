@@ -213,6 +213,13 @@ When picking up development on this addon:
 
 ## ✅ Recent Completed Work (Latest Spins)
 
+### Spin 0.1.25 (Healthstone Auto-Trade & Custom Click Keybinds)
+- **Healthstone Trade, Create & Use Click Bindings (`OneLock_Rings/Core.lua`, `Rings.lua`, `OneLock_Timers/OptionsUI.lua`)**:
+  - Added `hsBindTrade` (`"LEFT"`), `hsBindCreate` (`"RIGHT"`), and `hsBindUse` (`"SHIFT-LEFT"`) to `OneLockRingsDB`.
+  - Added `< Value >` keybind selectors in `/ol` under **OneLock: Rings** with automatic collision swapping so no two Healthstone actions share the same click.
+  - Added `StartHealthstoneTrade()` and `TRADE_SHOW` handler to initiate trade with a friendly targeted player and automatically place the highest-rank Healthstone from bags into Trade Slot 1.
+  - Updated `btnHealth` tooltip (`OnEnter`) to dynamically reflect all three configured bindings and stone ranks.
+
 ### Spin 0.1.24 (Highest-Rank Stone Creation & Tooltip Rank Display)
 - **Highest-Rank Stone Resolution (`OneLock_Rings/Rings.lua`)**:
   - Added `STONE_CREATE_RANKS` (Firestone, Healthstone, Soulstone, Spellstone ordered highest to lowest) and `ResolveHighestStoneCreateSpell(btn)`.

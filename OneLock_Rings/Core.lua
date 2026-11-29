@@ -18,6 +18,9 @@ local defaultDB = {
     demonsScale = 1.0,                  -- Scale (0.6x to 2.0x)
     radius = 50,                        -- Radius from center to satellite buttons (px)
     defaultSayaad = "SUCCUBUS",         -- "SUCCUBUS" or "INCUBUS" for shared 1-2 o'clock button
+    hsBindTrade  = "LEFT",              -- Healthstone Trade click binding
+    hsBindCreate = "RIGHT",             -- Healthstone Create click binding
+    hsBindUse    = "SHIFT-LEFT",        -- Healthstone Use click binding
     colorGlobeNormal  = { r = 0.55, g = 0.15, b = 0.85, a = 1.0 },
     colorGlobeOver    = { r = 0.85, g = 0.55, b = 0.10, a = 1.0 },
     colorShardNormal  = { r = 0.20, g = 1.00, b = 0.20, a = 1.0 },

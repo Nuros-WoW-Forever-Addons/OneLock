@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Healthstone Auto-Trade & Custom Click Keybinds (`OneLock_Rings/Core.lua`, `Rings.lua`, `OneLock_Timers/OptionsUI.lua`)**:
+  - Added customizable click-modifier keybinds in `/ol` under **OneLock: Rings** for **Trade Healthstone** (default `Left-Click`), **Create Healthstone** (default `Right-Click`), and **Use Healthstone** (default `Shift + Left-Click`), with automatic swap on collision.
+  - Trading initiates trade with your friendly target and automatically places your highest-rank Healthstone into Trade Slot 1 when the trade window opens (`TRADE_SHOW`).
+
+### Added
 - **Highest-Rank Stone Creation & Tooltip Rank Display (`OneLock_Rings/Rings.lua`)**:
   - Added `ResolveHighestStoneCreateSpell()` scanning active learned spellbook slots by exact `spellID` so Right-Click binds to your true highest learned rank of Firestone, Healthstone, Soulstone, and Spellstone.
   - Updated stone button tooltips to display both the highest rank currently in bags (**Left-Click**) and the exact stone level/rank that will be created (**Right-Click**).

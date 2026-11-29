@@ -968,6 +968,101 @@ local function PopulateControls(content, isStandalone)
     table.insert(refreshables, sayaadRow)
     curY = curY - 30
 
+    -- Healthstone Custom Click Keybinds (Trade, Create, Use)
+    local hsBindOptions = {
+        { key = "LEFT",        label = "Left-Click" },
+        { key = "RIGHT",       label = "Right-Click" },
+        { key = "MIDDLE",      label = "Middle-Click" },
+        { key = "SHIFT-LEFT",  label = "Shift + Left-Click" },
+        { key = "SHIFT-RIGHT", label = "Shift + Right-Click" },
+        { key = "CTRL-LEFT",   label = "Ctrl + Left-Click" },
+        { key = "CTRL-RIGHT",  label = "Ctrl + Right-Click" },
+        { key = "ALT-LEFT",    label = "Alt + Left-Click" },
+        { key = "ALT-RIGHT",   label = "Alt + Right-Click" },
+        { key = "NONE",        label = "Unbound" },
+    }
+    local hsBindLabelMap = {}
+    for _, opt in ipairs(hsBindOptions) do
+        hsBindLabelMap[opt.key] = opt.label
+    end
+
+    local hsBindHeader = content:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    hsBindHeader:SetPoint("TOPLEFT", content, "TOPLEFT", 6, curY)
+    hsBindHeader:SetText("|cffdd99ffHealthstone Button Click Bindings:|r")
+    curY = curY - 20
+
+    local hsBindKeys = { "hsBindTrade", "hsBindCreate", "hsBindUse" }
+    local function CreateHealthstoneBindRow(labelText, dbKey, defaultVal)
+        local row = CreateFrame("Frame", nil, content)
+        row:SetSize(460, 24)
+
+        local lbl = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        lbl:SetPoint("LEFT", row, "LEFT", 12, 0)
+        lbl:SetText(labelText)
+
+        local btnPrev = CreateButton(row, "<", 24, 22, nil)
+        btnPrev:SetPoint("LEFT", row, "LEFT", 175, 0)
+
+        local valText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        valText:SetPoint("LEFT", btnPrev, "RIGHT", 4, 0)
+        valText:SetWidth(140)
+        valText:SetJustifyH("CENTER")
+
+        local btnNext = CreateButton(row, ">", 24, 22, nil)
+        btnNext:SetPoint("LEFT", valText, "RIGHT", 4, 0)
+
+        local function GetCurrentKey()
+            return (_G.OneLockRingsDB and _G.OneLockRingsDB[dbKey]) or defaultVal
+        end
+
+        local function Cycle(delta)
+            if not _G.OneLockRingsDB then return end
+            local curKey = GetCurrentKey()
+            local curIdx = 1
+            for i, opt in ipairs(hsBindOptions) do
+                if opt.key == curKey then curIdx = i; break end
+            end
+            local nextIdx = curIdx + delta
+            if nextIdx < 1 then nextIdx = #hsBindOptions end
+            if nextIdx > #hsBindOptions then nextIdx = 1 end
+            local newKey = hsBindOptions[nextIdx].key
+
+            -- Swap if another Healthstone action already uses this binding
+            if newKey ~= "NONE" then
+                for _, otherKey in ipairs(hsBindKeys) do
+                    if otherKey ~= dbKey and _G.OneLockRingsDB[otherKey] == newKey then
+                        _G.OneLockRingsDB[otherKey] = curKey
+                    end
+                end
+            end
+            _G.OneLockRingsDB[dbKey] = newKey
+            if _G.OneLock_Rings and _G.OneLock_Rings.Rings and _G.OneLock_Rings.Rings.ApplySettings then
+                _G.OneLock_Rings.Rings:ApplySettings()
+            end
+            for _, ctrl in ipairs(refreshables) do
+                if ctrl.Refresh then ctrl:Refresh() end
+            end
+        end
+
+        btnPrev:SetScript("OnClick", function() Cycle(-1) end)
+        btnNext:SetScript("OnClick", function() Cycle(1) end)
+
+        row.Refresh = function()
+            local k = GetCurrentKey()
+            valText:SetText(hsBindLabelMap[k] or k)
+        end
+        row:SetScript("OnShow", row.Refresh)
+        row:Refresh()
+        row:SetPoint("TOPLEFT", content, "TOPLEFT", 6, curY)
+        table.insert(refreshables, row)
+        curY = curY - 26
+    end
+
+    CreateHealthstoneBindRow("Trade Healthstone:",  "hsBindTrade",  "LEFT")
+    CreateHealthstoneBindRow("Create Healthstone:", "hsBindCreate", "RIGHT")
+    CreateHealthstoneBindRow("Use Healthstone:",    "hsBindUse",    "SHIFT-LEFT")
+    curY = curY - 4
+
     -- Steppers: Stones Ring Scale, Demons Ring Scale, Ring Radius
     local stepStonesScale = CreateStepper(content, "Stones Ring Scale:", 0.6, 2.0, 0.05,
         function() return (_G.OneLockRingsDB and _G.OneLockRingsDB.stonesScale) or 1.0 end,

@@ -527,6 +527,111 @@ local function GetItemNameSafe(itemId)
     return nil
 end
 
+local HEALTHSTONE_USE_MACRO = "/use Master Healthstone\n/use Major Healthstone\n/use Greater Healthstone\n/use Healthstone\n/use Lesser Healthstone\n/use Minor Healthstone"
+
+local CLICK_BINDING_MAP = {
+    ["LEFT"]        = { prefix = "",       btn = "1", label = "Left-Click",         mouse = "LeftButton",   mod = "NONE" },
+    ["RIGHT"]       = { prefix = "",       btn = "2", label = "Right-Click",        mouse = "RightButton",  mod = "NONE" },
+    ["MIDDLE"]      = { prefix = "",       btn = "3", label = "Middle-Click",       mouse = "MiddleButton", mod = "NONE" },
+    ["SHIFT-LEFT"]  = { prefix = "shift-", btn = "1", label = "Shift + Left-Click", mouse = "LeftButton",   mod = "SHIFT" },
+    ["SHIFT-RIGHT"] = { prefix = "shift-", btn = "2", label = "Shift + Right-Click",mouse = "RightButton",  mod = "SHIFT" },
+    ["CTRL-LEFT"]   = { prefix = "ctrl-",  btn = "1", label = "Ctrl + Left-Click",  mouse = "LeftButton",   mod = "CTRL" },
+    ["CTRL-RIGHT"]  = { prefix = "ctrl-",  btn = "2", label = "Ctrl + Right-Click", mouse = "RightButton",  mod = "CTRL" },
+    ["ALT-LEFT"]    = { prefix = "alt-",   btn = "1", label = "Alt + Left-Click",   mouse = "LeftButton",   mod = "ALT" },
+    ["ALT-RIGHT"]   = { prefix = "alt-",   btn = "2", label = "Alt + Right-Click",  mouse = "RightButton",  mod = "ALT" },
+}
+
+local pendingHealthstoneTrade = nil
+
+local function MatchesClickBinding(bindKey, mouseButton)
+    local info = bindKey and CLICK_BINDING_MAP[bindKey]
+    if not info or info.mouse ~= mouseButton then return false end
+    local shift = IsShiftKeyDown and IsShiftKeyDown() or false
+    local ctrl  = IsControlKeyDown and IsControlKeyDown() or false
+    local alt   = IsAltKeyDown and IsAltKeyDown() or false
+    if info.mod == "NONE" then
+        return not shift and not ctrl and not alt
+    elseif info.mod == "SHIFT" then
+        return shift and not ctrl and not alt
+    elseif info.mod == "CTRL" then
+        return ctrl and not shift and not alt
+    elseif info.mod == "ALT" then
+        return alt and not shift and not ctrl
+    end
+    return false
+end
+
+local function FindHighestHealthstoneBagSlot()
+    local maxBag = GetMaxPlayerBag()
+    for idx = #HEALTHSTONES, 1, -1 do
+        local targetId = HEALTHSTONES[idx]
+        for bag = 0, maxBag do
+            local numSlots = (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerNumSlots(bag)) or (_G.GetContainerNumSlots and _G.GetContainerNumSlots(bag)) or 0
+            for slot = 1, numSlots do
+                local id = (C_Container and C_Container.GetContainerItemID and C_Container.GetContainerItemID(bag, slot)) or (_G.GetContainerItemID and _G.GetContainerItemID(bag, slot))
+                if id == targetId then
+                    return bag, slot, targetId
+                end
+            end
+        end
+    end
+    return nil, nil, nil
+end
+
+local function StartHealthstoneTrade()
+    if InCombatLockdown and InCombatLockdown() then
+        ns:Print("Cannot trade Healthstone while in combat.")
+        return
+    end
+    if not UnitExists("target") or not UnitIsPlayer("target") or not UnitIsFriend("player", "target") or UnitIsUnit("target", "player") then
+        ns:Print("Target a friendly player to trade a Healthstone.")
+        return
+    end
+    local bag, slot = FindHighestHealthstoneBagSlot()
+    if not bag then
+        ns:Print("No Healthstone in your bags to trade.")
+        return
+    end
+    pendingHealthstoneTrade = {
+        expires = GetTime() + 5,
+    }
+    if InitiateTrade then
+        InitiateTrade("target")
+    end
+end
+
+local function ApplyHealthstoneBindings(btn, createId)
+    if not btn or (InCombatLockdown and InCombatLockdown()) then return end
+
+    -- Clear all configurable click-modifier slots
+    for _, info in pairs(CLICK_BINDING_MAP) do
+        btn:SetAttribute(info.prefix .. "type" .. info.btn, nil)
+        btn:SetAttribute(info.prefix .. "macrotext" .. info.btn, nil)
+        btn:SetAttribute(info.prefix .. "spell" .. info.btn, nil)
+    end
+
+    local db = ns.db or {}
+    local useBind = db.hsBindUse or "SHIFT-LEFT"
+    local createBind = db.hsBindCreate or "RIGHT"
+
+    local useInfo = CLICK_BINDING_MAP[useBind]
+    if useInfo then
+        btn:SetAttribute(useInfo.prefix .. "type" .. useInfo.btn, "macro")
+        btn:SetAttribute(useInfo.prefix .. "macrotext" .. useInfo.btn, HEALTHSTONE_USE_MACRO)
+    end
+
+    local createInfo = CLICK_BINDING_MAP[createBind]
+    if createInfo then
+        if createId then
+            btn:SetAttribute(createInfo.prefix .. "type" .. createInfo.btn, "spell")
+            btn:SetAttribute(createInfo.prefix .. "spell" .. createInfo.btn, createId)
+        else
+            btn:SetAttribute(createInfo.prefix .. "type" .. createInfo.btn, "macro")
+            btn:SetAttribute(createInfo.prefix .. "macrotext" .. createInfo.btn, "/cast Create Healthstone")
+        end
+    end
+end
+
 -------------------------------------------------------------------------------
 -- Ring 1: Warlock Stones & Soul Shard Core
 -------------------------------------------------------------------------------
@@ -645,27 +750,46 @@ local function CreateStonesRing()
     local btnHealth = CreateCircularSecureButton(anchor, "OneLock_RingHealthstone", 34, false)
     btnHealth:SetPoint("CENTER", anchor, "CENTER", -R * 0.5, R * 0.866)
     btnHealth.icon:SetTexture(GetItemTextureSafe(HEALTHSTONES[1]))
-    btnHealth:SetAttribute("type1", "macro")
-    btnHealth:SetAttribute("macrotext1", "/use Master Healthstone\n/use Major Healthstone\n/use Greater Healthstone\n/use Healthstone\n/use Lesser Healthstone\n/use Minor Healthstone")
-    btnHealth:SetAttribute("type2", "macro")
-    btnHealth:SetAttribute("macrotext2", "/cast Create Healthstone")
     btnHealth.itemIds = HEALTHSTONES
     btnHealth.createRanks = STONE_CREATE_RANKS.health
     btnHealth.spellId = 6201
     btnHealth.spellName = "Create Healthstone"
+    btnHealth:HookScript("PostClick", function(self, button, down)
+        if down then return end
+        local tradeBind = (ns.db and ns.db.hsBindTrade) or "LEFT"
+        if MatchesClickBinding(tradeBind, button) then
+            StartHealthstoneTrade()
+        end
+    end)
     btnHealth:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine("|cff9966ffHealthstone|r", 1, 1, 1)
+        local db = ns.db or {}
         local bagName = GetItemNameSafe(self.activeBagId)
-        if bagName then
-            GameTooltip:AddLine("|cffffd100Left-Click:|r Use " .. bagName, 0.9, 0.9, 0.9)
-        else
-            GameTooltip:AddLine("|cffffd100Left-Click:|r Use Healthstone |cff888888(None in bags)|r", 0.9, 0.9, 0.9)
+        local tradeInfo = CLICK_BINDING_MAP[db.hsBindTrade or "LEFT"]
+        local createInfo = CLICK_BINDING_MAP[db.hsBindCreate or "RIGHT"]
+        local useInfo = CLICK_BINDING_MAP[db.hsBindUse or "SHIFT-LEFT"]
+
+        if tradeInfo then
+            if bagName then
+                GameTooltip:AddLine("|cffffd100" .. tradeInfo.label .. ":|r Trade " .. bagName .. " to Target", 0.9, 0.9, 0.9)
+            else
+                GameTooltip:AddLine("|cffffd100" .. tradeInfo.label .. ":|r Trade Healthstone |cff888888(None in bags)|r", 0.9, 0.9, 0.9)
+            end
         end
-        if self.activeCreateLabel then
-            GameTooltip:AddLine("|cffffd100Right-Click:|r Create |cff44ff44" .. self.activeCreateLabel .. "|r", 0.9, 0.9, 0.9)
-        else
-            GameTooltip:AddLine("|cffffd100Right-Click:|r Cast Create Healthstone", 0.9, 0.9, 0.9)
+        if useInfo then
+            if bagName then
+                GameTooltip:AddLine("|cffffd100" .. useInfo.label .. ":|r Use " .. bagName, 0.9, 0.9, 0.9)
+            else
+                GameTooltip:AddLine("|cffffd100" .. useInfo.label .. ":|r Use Healthstone |cff888888(None in bags)|r", 0.9, 0.9, 0.9)
+            end
+        end
+        if createInfo then
+            if self.activeCreateLabel then
+                GameTooltip:AddLine("|cffffd100" .. createInfo.label .. ":|r Create |cff44ff44" .. self.activeCreateLabel .. "|r", 0.9, 0.9, 0.9)
+            else
+                GameTooltip:AddLine("|cffffd100" .. createInfo.label .. ":|r Cast Create Healthstone", 0.9, 0.9, 0.9)
+            end
         end
         GameTooltip:Show()
     end)
@@ -981,9 +1105,13 @@ function Rings:UpdateStones()
                 or (btn.spellId and IsSpellKnownSafe(btn.spellId))
                 or (btn.spellName and IsSpellKnownSafe(btn.spellName))
 
-            if not inCombat and createId then
-                btn:SetAttribute("type2", "spell")
-                btn:SetAttribute("spell2", createId)
+            if not inCombat then
+                if btn == stonesButtons.health then
+                    ApplyHealthstoneBindings(btn, createId)
+                elseif createId then
+                    btn:SetAttribute("type2", "spell")
+                    btn:SetAttribute("spell2", createId)
+                end
             end
 
             if not isKnown then
@@ -1279,8 +1407,34 @@ function Rings:Initialize()
     eventFrame:RegisterEvent("SPELLS_CHANGED")
     eventFrame:RegisterEvent("LEARNED_SPELL_IN_TAB")
     eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+    eventFrame:RegisterEvent("TRADE_SHOW")
+    eventFrame:RegisterEvent("TRADE_CLOSED")
+    eventFrame:RegisterEvent("TRADE_REQUEST_CANCEL")
 
     eventFrame:SetScript("OnEvent", function(self, event)
+        if event == "TRADE_SHOW" then
+            if pendingHealthstoneTrade and GetTime() <= pendingHealthstoneTrade.expires then
+                pendingHealthstoneTrade = nil
+                if not (InCombatLockdown and InCombatLockdown()) then
+                    local bag, slot = FindHighestHealthstoneBagSlot()
+                    if bag and slot then
+                        if ClearCursor then ClearCursor() end
+                        if C_Container and C_Container.PickupContainerItem then
+                            C_Container.PickupContainerItem(bag, slot)
+                        elseif _G.PickupContainerItem then
+                            _G.PickupContainerItem(bag, slot)
+                        end
+                        if ClickTradeButton then
+                            ClickTradeButton(1)
+                        end
+                    end
+                end
+            end
+            return
+        elseif event == "TRADE_CLOSED" or event == "TRADE_REQUEST_CANCEL" then
+            pendingHealthstoneTrade = nil
+            return
+        end
         Rings:UpdateStones()
         Rings:UpdateDemons()
     end)
