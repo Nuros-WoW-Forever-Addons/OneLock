@@ -1123,12 +1123,18 @@ function Rings:UpdateStones()
 
                 if count > 0 then
                     btn.icon:SetDesaturated(false)
+                    if btn == stonesButtons.health then
+                        btn.icon:SetVertexColor(0.50, 0.50, 0.50, 1.0)
+                    else
+                        btn.icon:SetVertexColor(1.0, 1.0, 1.0, 1.0)
+                    end
                     btn.countText:SetText(tostring(count))
                     btn.countText:SetTextColor(GetColor("colorStoneHas", 1.0, 1.0, 1.0, 1.0))
                     btn.countText:Show()
                     btn.border:SetVertexColor(br, bg, bb, ba)
                 else
                     btn.icon:SetDesaturated(true)
+                    btn.icon:SetVertexColor(0.75, 0.75, 0.75, 1.0)
                     btn.countText:SetText("0")
                     btn.countText:SetTextColor(GetColor("colorStoneEmpty", 1.0, 0.20, 0.20, 1.0))
                     btn.countText:Show()
