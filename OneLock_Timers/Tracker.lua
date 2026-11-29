@@ -254,7 +254,7 @@ local function ScanUnit(unit)
     local anyAdded = false
     local anyAurasRead = false
 
-    ForEachUnitDebuff(unit, function(name, icon, count, duration, expirationTime, sourceUnit, spellId)
+    ForEachUnitDebuff(unit, function(name, icon, count, duration, expirationTime, sourceUnit, spellId, isPlayerAura)
         anyAurasRead = true
 
         if (not name or IsSecret(name)) and spellId and not IsSecret(spellId) then
@@ -300,6 +300,7 @@ local function ScanUnit(unit)
         -- If not cast by the player, completely ignore this foreign aura
         if isPlayerSource then
             local rankDur = (spellId and not IsSecret(spellId) and SPELL_DURATIONS_BY_ID[spellId])
+            local hasDuration = duration and not IsSecret(duration) and duration > 0
             local effDuration = (hasDuration and duration) or rankDur or spellDef.duration
             local hasExp = expirationTime and not IsSecret(expirationTime) and expirationTime > 0
             local effExpiration = hasExp and expirationTime or (now + effDuration)

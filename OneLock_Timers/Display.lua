@@ -459,6 +459,7 @@ function Display:UpdateBars()
 
     -- Extract and sort target entries
     local targetList = {}
+    local hasCurrentTargetInList = false
     for key, target in pairs(sourceData) do
         local hasSpells = false
         for _ in pairs(target.spells) do
@@ -468,7 +469,31 @@ function Display:UpdateBars()
 
         if hasSpells then
             target.key = key
+            if (target.key == "target") or (target.isTarget == true) or IsSameGUID(currentTargetGUID, target.guid or target.key) then
+                hasCurrentTargetInList = true
+            end
             table.insert(targetList, target)
+        end
+    end
+
+    -- Always show [Target] <mob name> header at the top when targeting a live unit (even before DoTs are applied)
+    if not ns.isTestMode and db.showTargetHeader and not hasCurrentTargetInList then
+        local okExists, exists = pcall(UnitExists, "target")
+        local okDead, isDead = pcall(UnitIsDead, "target")
+        if okExists and not (issecretvalue and issecretvalue(exists)) and exists
+           and not (okDead and not (issecretvalue and issecretvalue(isDead)) and isDead == true) then
+            local okName, tName = pcall(UnitName, "target")
+            if not okName or not tName or (issecretvalue and issecretvalue(tName)) then
+                tName = "Target"
+            end
+            table.insert(targetList, 1, {
+                key = "target",
+                guid = currentTargetGUID,
+                name = tName,
+                lastSeen = GetTime(),
+                isTarget = true,
+                spells = {},
+            })
         end
     end
 
@@ -476,8 +501,8 @@ function Display:UpdateBars()
 
     -- Sort: current target always at the top, then by most recently updated
     table.sort(targetList, function(a, b)
-        local aIsTarget = (a.key == "target") or (a.isTarget == true) or IsSameGUID(currentTargetGUID, a.guid)
-        local bIsTarget = (b.key == "target") or (b.isTarget == true) or IsSameGUID(currentTargetGUID, b.guid)
+        local aIsTarget = (a.key == "target") or (a.isTarget == true) or IsSameGUID(currentTargetGUID, a.guid or a.key)
+        local bIsTarget = (b.key == "target") or (b.isTarget == true) or IsSameGUID(currentTargetGUID, b.guid or b.key)
         if aIsTarget ~= bIsTarget then
             return aIsTarget
         end
@@ -494,7 +519,7 @@ function Display:UpdateBars()
         if targetsShown >= maxTargets then break end
         targetsShown = targetsShown + 1
 
-        local isCurrentTarget = (target.key == "target") or (target.isTarget == true) or IsSameGUID(currentTargetGUID, target.guid)
+        local isCurrentTarget = (target.key == "target") or (target.isTarget == true) or IsSameGUID(currentTargetGUID, target.guid or target.key)
 
         -- 1. Create Target Header Frame
         local header = nil
