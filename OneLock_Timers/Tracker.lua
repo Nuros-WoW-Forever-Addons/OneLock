@@ -140,7 +140,43 @@ local function GetSafeUnitKey(unit, fallbackGUID)
     if guid and not IsSecret(guid) then
         return guid
     end
+    -- When GUID is secret in instance combat, map target/mouseover/focus to its active nameplate token
+    if unit == "target" or unit == "mouseover" or unit == "focus" then
+        for i = 1, 40 do
+            local np = "nameplate" .. i
+            local okEx, exists = pcall(UnitExists, np)
+            if okEx and not IsSecret(exists) and exists then
+                local okEq, isEq = pcall(UnitIsUnit, unit, np)
+                if okEq and not IsSecret(isEq) and isEq then
+                    return np
+                end
+            end
+        end
+    end
     return unit or "target"
+end
+
+local function IsUnitToken(key)
+    return type(key) == "string" and (
+        key == "target" or key == "focus" or key == "mouseover"
+        or key:find("^nameplate%d+$") or key:find("^boss%d+$")
+    )
+end
+
+local function IsUnitDeadOrGone(unit)
+    local okEx, exists = pcall(UnitExists, unit)
+    if okEx and not IsSecret(exists) and exists == false then
+        return true
+    end
+    local okDead, isDead = pcall(UnitIsDead, unit)
+    if okDead and not IsSecret(isDead) and isDead == true then
+        return true
+    end
+    local okHp, hp = pcall(UnitHealth, unit)
+    if okHp and not IsSecret(hp) and hp <= 0 then
+        return true
+    end
+    return false
 end
 
 -------------------------------------------------------------------------------
@@ -473,22 +509,27 @@ local function OnGarbageCollectUpdate(self, elapsed)
     local changed = false
 
     for guid, targetData in pairs(ns.activeTimers) do
-        for spellName, timer in pairs(targetData.spells) do
-            if timer.expirationTime and timer.expirationTime <= now then
-                targetData.spells[spellName] = nil
-                changed = true
-            end
-        end
-
-        local hasSpells = false
-        for _ in pairs(targetData.spells) do
-            hasSpells = true
-            break
-        end
-
-        if not hasSpells then
+        if IsUnitToken(guid) and IsUnitDeadOrGone(guid) then
             ns.activeTimers[guid] = nil
             changed = true
+        else
+            for spellName, timer in pairs(targetData.spells) do
+                if timer.expirationTime and timer.expirationTime <= now then
+                    targetData.spells[spellName] = nil
+                    changed = true
+                end
+            end
+
+            local hasSpells = false
+            for _ in pairs(targetData.spells) do
+                hasSpells = true
+                break
+            end
+
+            if not hasSpells then
+                ns.activeTimers[guid] = nil
+                changed = true
+            end
         end
     end
 
@@ -511,6 +552,7 @@ function Tracker:Initialize()
 
     local trackerFrame = CreateFrame("Frame", "OneLock_Timers_TrackerFrame")
     trackerFrame:RegisterEvent("UNIT_AURA")
+    trackerFrame:RegisterEvent("UNIT_HEALTH")
     trackerFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
     trackerFrame:RegisterEvent("PLAYER_FOCUS_CHANGED")
     trackerFrame:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
@@ -525,17 +567,39 @@ function Tracker:Initialize()
             if unit and (unit == "target" or unit == "focus" or unit == "mouseover" or unit:find("^nameplate") or unit:find("^boss")) then
                 ScanUnit(unit)
             end
-        elseif event == "PLAYER_TARGET_CHANGED" then
-            local okDead, isDead = pcall(UnitIsDead, "target")
-            local key = GetSafeUnitKey("target")
-            if okDead and not IsSecret(isDead) and isDead == true then
-                if ns.activeTimers[key] then
-                    ns.activeTimers[key] = nil
-                    if ns.Display and ns.Display.OnTimerUpdated then
+        elseif event == "UNIT_HEALTH" then
+            if unit and (unit == "target" or unit:find("^nameplate") or unit:find("^boss")) then
+                if IsUnitDeadOrGone(unit) then
+                    local key = GetSafeUnitKey(unit)
+                    local removed = false
+                    if ns.activeTimers[key] then
+                        ns.activeTimers[key] = nil
+                        removed = true
+                    end
+                    if unit ~= key and ns.activeTimers[unit] then
+                        ns.activeTimers[unit] = nil
+                        removed = true
+                    end
+                    if removed and ns.Display and ns.Display.OnTimerUpdated then
                         ns.Display:OnTimerUpdated()
                     end
                 end
-            else
+            end
+        elseif event == "PLAYER_TARGET_CHANGED" then
+            local key = GetSafeUnitKey("target")
+            local removed = false
+            if ns.activeTimers["target"] and IsUnitDeadOrGone("target") then
+                ns.activeTimers["target"] = nil
+                removed = true
+            end
+            if key ~= "target" and IsUnitDeadOrGone("target") and ns.activeTimers[key] then
+                ns.activeTimers[key] = nil
+                removed = true
+            end
+            if removed and ns.Display and ns.Display.OnTimerUpdated then
+                ns.Display:OnTimerUpdated()
+            end
+            if not IsUnitDeadOrGone("target") then
                 ScanUnit("target")
             end
             if ns.Display and ns.Display.OnTargetChanged then
@@ -553,12 +617,19 @@ function Tracker:Initialize()
             if unit then
                 local key = GetSafeUnitKey(unit)
                 local okDead, isDead = pcall(UnitIsDead, unit)
-                if okDead and not IsSecret(isDead) and isDead == true then
+                local isGone = IsUnitDeadOrGone(unit)
+                if (okDead and not IsSecret(isDead) and isDead == true) or isGone then
+                    local removed = false
                     if ns.activeTimers[key] then
                         ns.activeTimers[key] = nil
-                        if ns.Display and ns.Display.OnTimerUpdated then
-                            ns.Display:OnTimerUpdated()
-                        end
+                        removed = true
+                    end
+                    if unit ~= key and ns.activeTimers[unit] then
+                        ns.activeTimers[unit] = nil
+                        removed = true
+                    end
+                    if removed and ns.Display and ns.Display.OnTimerUpdated then
+                        ns.Display:OnTimerUpdated()
                     end
                 end
             end
@@ -572,6 +643,16 @@ function Tracker:Initialize()
             ScanUnit("target")
         elseif event == "PLAYER_REGEN_ENABLED" then
             ns.playerGUID = UnitGUID("player")
+            local changed = false
+            for k in pairs(ns.activeTimers) do
+                if IsUnitToken(k) and IsUnitDeadOrGone(k) then
+                    ns.activeTimers[k] = nil
+                    changed = true
+                end
+            end
+            if changed and ns.Display and ns.Display.OnTimerUpdated then
+                ns.Display:OnTimerUpdated()
+            end
         end
     end)
 

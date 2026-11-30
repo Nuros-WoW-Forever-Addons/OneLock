@@ -217,6 +217,12 @@ When picking up development on this addon:
 - Updated `SnapAnchorToGrid(anchor)` in `OneLock_Timers/Core.lua` to test all 4 corners and Center against the center-anchored grid and always save resulting coordinates as `TOPLEFT` with 2-decimal precision.
 - Added `StartSnapDragTracking(anchor)` / `StopSnapDragTracking()` (`OneLockSnapHighlightFrame`) and wired it into all 7 drag handlers across `Display.lua`, `Alerts.lua`, `SoulstoneTracker.lua`, and `Rings.lua` (plus `PLAYER_REGEN_DISABLED` cleanup).
 
+### Spin 0.1.28 (Instance Secret-GUID Multi-Target Nameplate Resolution & Dead Unit Cleanup)
+- **Multi-Target Nameplate Key Resolution (`OneLock_Timers/Tracker.lua`)**:
+  - Updated `GetSafeUnitKey()` to map `"target"`, `"mouseover"`, and `"focus"` to their active `"nameplate1..40"` token via `UnitIsUnit()` when `UnitGUID()` is a secret value in dungeon combat, preventing multi-target DoTs from collapsing onto `"target"`.
+- **Dead & Vanished Target Cleanup (`OneLock_Timers/Tracker.lua`)**:
+  - Added `UNIT_HEALTH`, `IsUnitToken()`, and `IsUnitDeadOrGone()` checks across `OnGarbageCollectUpdate`, `PLAYER_TARGET_CHANGED`, `NAME_PLATE_UNIT_REMOVED`, and `PLAYER_REGEN_ENABLED` so dead or untargeted dungeon mobs' timers clear immediately.
+
 ### Spin 0.1.27 (Soulstone Item-ID Left-Click & Dungeon Party DoT Tracking Fix)
 - **Soulstone Left-Click Macro Fix (`OneLock_Rings/Rings.lua`)**:
   - Replaced the 346-character multi-rank Soulstone `macrotext1` (which exceeded WoW's 255-character macro limit and truncated *Minor Soulstone*) with a compact 60-character `item:<highestId>` macro updated dynamically in `UpdateStones()`.

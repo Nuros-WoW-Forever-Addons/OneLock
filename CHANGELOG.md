@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Multi-Target Dungeon Tracking & Dead Target Cleanup (`OneLock_Timers/Tracker.lua`)**:
+  - Mapped `"target"` / `"mouseover"` / `"focus"` to their matching `"nameplate1..40"` token when `UnitGUID()` is secret in dungeon combat, allowing simultaneous multi-target DoT tracking.
+  - Added `UNIT_HEALTH` and `IsUnitDeadOrGone()` cleanup across `PLAYER_TARGET_CHANGED`, `NAME_PLATE_UNIT_REMOVED`, `PLAYER_REGEN_ENABLED`, and garbage collection so timers clear immediately when targets die.
+
+### Fixed
 - **Soulstone Left-Click Use (`OneLock_Rings/Rings.lua`)**:
   - Replaced the oversized 346-character Soulstone `macrotext1` (which exceeded WoW's 255-character limit and cut off lower ranks like *Minor Soulstone*) with a compact `item:<id>` macro bound dynamically to your highest Soulstone in bags.
 - **Dungeon & Party DoT Tracking Accuracy (`OneLock_Timers/Tracker.lua`)**:
