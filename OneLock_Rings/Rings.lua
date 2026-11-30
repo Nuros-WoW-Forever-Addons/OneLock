@@ -809,7 +809,7 @@ local function CreateStonesRing()
     btnSoul:SetPoint("CENTER", anchor, "CENTER", R * 0.5, R * 0.866)
     btnSoul.icon:SetTexture(GetItemTextureSafe(SOULSTONES[1]))
     btnSoul:SetAttribute("type1", "macro")
-    btnSoul:SetAttribute("macrotext1", "/use [@mouseover,help,nodead][help,nodead][@player] Master Soulstone\n/use [@mouseover,help,nodead][help,nodead][@player] Major Soulstone\n/use [@mouseover,help,nodead][help,nodead][@player] Greater Soulstone\n/use [@mouseover,help,nodead][help,nodead][@player] Soulstone\n/use [@mouseover,help,nodead][help,nodead][@player] Lesser Soulstone\n/use [@mouseover,help,nodead][help,nodead][@player] Minor Soulstone")
+    btnSoul:SetAttribute("macrotext1", "/use [@mouseover,help,nodead][help,nodead][@player] item:5232")
     btnSoul:SetAttribute("type2", "macro")
     btnSoul:SetAttribute("macrotext2", "/cast Create Soulstone")
     btnSoul.itemIds = SOULSTONES
@@ -1124,9 +1124,15 @@ function Rings:UpdateStones()
             if not inCombat then
                 if btn == stonesButtons.health then
                     ApplyHealthstoneBindings(btn, createId)
-                elseif createId then
-                    btn:SetAttribute("type2", "spell")
-                    btn:SetAttribute("spell2", createId)
+                else
+                    if btn == stonesButtons.soul and highestId then
+                        btn:SetAttribute("type1", "macro")
+                        btn:SetAttribute("macrotext1", "/use [@mouseover,help,nodead][help,nodead][@player] item:" .. tostring(highestId))
+                    end
+                    if createId then
+                        btn:SetAttribute("type2", "spell")
+                        btn:SetAttribute("spell2", createId)
+                    end
                 end
             end
 

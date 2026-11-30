@@ -217,6 +217,13 @@ When picking up development on this addon:
 - Updated `SnapAnchorToGrid(anchor)` in `OneLock_Timers/Core.lua` to test all 4 corners and Center against the center-anchored grid and always save resulting coordinates as `TOPLEFT` with 2-decimal precision.
 - Added `StartSnapDragTracking(anchor)` / `StopSnapDragTracking()` (`OneLockSnapHighlightFrame`) and wired it into all 7 drag handlers across `Display.lua`, `Alerts.lua`, `SoulstoneTracker.lua`, and `Rings.lua` (plus `PLAYER_REGEN_DISABLED` cleanup).
 
+### Spin 0.1.27 (Soulstone Item-ID Left-Click & Dungeon Party DoT Tracking Fix)
+- **Soulstone Left-Click Macro Fix (`OneLock_Rings/Rings.lua`)**:
+  - Replaced the 346-character multi-rank Soulstone `macrotext1` (which exceeded WoW's 255-character macro limit and truncated *Minor Soulstone*) with a compact 60-character `item:<highestId>` macro updated dynamically in `UpdateStones()`.
+- **Dungeon Party DoT Tracking Fix (`OneLock_Timers/Tracker.lua`)**:
+  - Updated `ForEachUnitDebuff()` to read `aura.isFromPlayerOrPlayerPet` (modern `AuraData` field) with `aura.isPlayerAura` fallback.
+  - Preserved active player-cast timers when `sourceUnit` / `isFromPlayerOrPlayerPet` are secret in instance combat, prevented `canAttack == false` from wiping the `"target"` fallback key when targeting friendly party members, and filtered `UNIT_AURA` to trackable hostile unit tokens (`target`, `focus`, `mouseover`, `nameplate*`, `boss*`).
+
 ### Spin 0.1.26 (Soul Bag Auto-Detection, Cap Sync & Purge Protection)
 - **Soul Bag Auto-Detection & `maxShards` Sync (`OneLock_Shards/ShardManager.lua`)**:
   - Added `IsSoulBag(bagID)`, `GetEquippedSoulBags()`, and `SyncSoulBags(announce)` checking container family bit `4` (`C_Container.GetContainerNumFreeSlots`) and item subclass (`classID == 1, subClassID == 1`) across bag slots `1–5`.

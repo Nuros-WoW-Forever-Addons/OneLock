@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Soulstone Left-Click Use (`OneLock_Rings/Rings.lua`)**:
+  - Replaced the oversized 346-character Soulstone `macrotext1` (which exceeded WoW's 255-character limit and cut off lower ranks like *Minor Soulstone*) with a compact `item:<id>` macro bound dynamically to your highest Soulstone in bags.
+- **Dungeon & Party DoT Tracking Accuracy (`OneLock_Timers/Tracker.lua`)**:
+  - Fixed `ForEachUnitDebuff()` to check `aura.isFromPlayerOrPlayerPet` (modern `AuraData` field) instead of only `aura.isPlayerAura`.
+  - Preserved player-cast DoT timers when aura source metadata is secret in dungeon combat, stopped friendly party targeting from wiping `"target"` fallback timers, and filtered `UNIT_AURA` to trackable unit tokens.
+
 ### Added
 - **Smart Corner & Center Grid Snapping, Red Snap-Line Highlights & `TOPLEFT` Persistence (`OneLock_Timers/Core.lua`, `Display.lua`, `Alerts.lua`, `SoulstoneTracker.lua`, `Rings.lua`)**:
   - Updated `SnapAnchorToGrid(anchor)` to evaluate all 4 corners and the Center of the dragged frame/shadow box against the center-anchored grid, snapping whichever edge/center is nearest.

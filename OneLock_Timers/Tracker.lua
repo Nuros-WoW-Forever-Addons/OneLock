@@ -168,7 +168,9 @@ local function ForEachUnitDebuff(unit, callback)
         while true do
             local ok, aura = pcall(C_UnitAuras.GetDebuffDataByIndex, unit, i)
             if not ok or not aura then break end
-            SafeInvoke(aura.name, aura.icon, aura.applications, aura.duration, aura.expirationTime, aura.sourceUnit, aura.spellId, aura.isPlayerAura)
+            local isMine = aura.isFromPlayerOrPlayerPet
+            if isMine == nil then isMine = aura.isPlayerAura end
+            SafeInvoke(aura.name, aura.icon, aura.applications, aura.duration, aura.expirationTime, aura.sourceUnit, aura.spellId, isMine)
             i = i + 1
         end
         return
@@ -180,7 +182,9 @@ local function ForEachUnitDebuff(unit, callback)
         while true do
             local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HARMFUL")
             if not ok or not aura then break end
-            SafeInvoke(aura.name, aura.icon, aura.applications, aura.duration, aura.expirationTime, aura.sourceUnit, aura.spellId, aura.isPlayerAura)
+            local isMine = aura.isFromPlayerOrPlayerPet
+            if isMine == nil then isMine = aura.isPlayerAura end
+            SafeInvoke(aura.name, aura.icon, aura.applications, aura.duration, aura.expirationTime, aura.sourceUnit, aura.spellId, isMine)
             i = i + 1
         end
         return
@@ -190,7 +194,9 @@ local function ForEachUnitDebuff(unit, callback)
     if AuraUtil and AuraUtil.ForEachAura then
         pcall(AuraUtil.ForEachAura, unit, "HARMFUL", nil, function(aura)
             if aura then
-                SafeInvoke(aura.name, aura.icon, aura.applications, aura.duration, aura.expirationTime, aura.sourceUnit, aura.spellId, aura.isPlayerAura)
+                local isMine = aura.isFromPlayerOrPlayerPet
+                if isMine == nil then isMine = aura.isPlayerAura end
+                SafeInvoke(aura.name, aura.icon, aura.applications, aura.duration, aura.expirationTime, aura.sourceUnit, aura.spellId, isMine)
             end
         end)
         return
@@ -235,7 +241,7 @@ local function ScanUnit(unit)
     -- Warlock offensive DoTs and CCs can only exist on attackable hostile units.
     local okAttack, canAttack = pcall(UnitCanAttack, "player", unit)
     if okAttack and not IsSecret(canAttack) and canAttack == false then
-        if ns.activeTimers[key] then
+        if key ~= "target" and ns.activeTimers[key] then
             ns.activeTimers[key] = nil
             if ns.Display and ns.Display.OnTimerUpdated then
                 ns.Display:OnTimerUpdated()
@@ -279,7 +285,8 @@ local function ScanUnit(unit)
         -- Strictly verify that this debuff was cast by the player (or player pet).
         -- Never assume a nil or foreign sourceUnit belongs to the player.
         local isPlayerSource = false
-        if isPlayerAura == true then
+        local sourceIsSecret = (isPlayerAura ~= nil and IsSecret(isPlayerAura)) or (sourceUnit ~= nil and IsSecret(sourceUnit))
+        if not IsSecret(isPlayerAura) and isPlayerAura == true then
             isPlayerSource = true
         elseif sourceUnit and not IsSecret(sourceUnit) then
             if sourceUnit == "player" or sourceUnit == "pet" then
@@ -295,6 +302,9 @@ local function ScanUnit(unit)
                     end
                 end
             end
+        elseif sourceIsSecret and ns.activeTimers[key] and ns.activeTimers[key].spells and ns.activeTimers[key].spells[name] then
+            -- Source metadata is secret in instance combat; keep existing player-cast timer alive
+            foundSpells[name] = true
         end
 
         -- If not cast by the player, completely ignore this foreign aura
@@ -512,7 +522,7 @@ function Tracker:Initialize()
 
     trackerFrame:SetScript("OnEvent", function(self, event, unit, arg2, arg3, arg4)
         if event == "UNIT_AURA" then
-            if unit then
+            if unit and (unit == "target" or unit == "focus" or unit == "mouseover" or unit:find("^nameplate") or unit:find("^boss")) then
                 ScanUnit(unit)
             end
         elseif event == "PLAYER_TARGET_CHANGED" then
