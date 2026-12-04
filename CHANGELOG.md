@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Demon Summoning Ring Login Visibility (`OneLock_Rings/Rings.lua`)**:
+  - Renamed `OneLock_Rings_UpdateFrame` to eliminate the global frame name collision with `OneLock_Rings/Core.lua`.
+  - Added `C_Spell.RequestLoadSpellData()` preloading for all Demon Summoning spells along with `SPELL_DATA_LOAD_RESULT` and `PLAYER_ALIVE` event handling so the Demons Ring always appears on login without toggling Options.
+
+### Fixed
 - **Multi-Target Dungeon Tracking & Dead Target Cleanup (`OneLock_Timers/Tracker.lua`)**:
   - Mapped `"target"` / `"mouseover"` / `"focus"` to their matching `"nameplate1..40"` token when `UnitGUID()` is secret in dungeon combat, allowing simultaneous multi-target DoT tracking.
   - Added `UNIT_HEALTH` and `IsUnitDeadOrGone()` cleanup across `PLAYER_TARGET_CHANGED`, `NAME_PLATE_UNIT_REMOVED`, `PLAYER_REGEN_ENABLED`, and garbage collection so timers clear immediately when targets die.

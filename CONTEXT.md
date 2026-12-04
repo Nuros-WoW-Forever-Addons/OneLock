@@ -217,6 +217,11 @@ When picking up development on this addon:
 - Updated `SnapAnchorToGrid(anchor)` in `OneLock_Timers/Core.lua` to test all 4 corners and Center against the center-anchored grid and always save resulting coordinates as `TOPLEFT` with 2-decimal precision.
 - Added `StartSnapDragTracking(anchor)` / `StopSnapDragTracking()` (`OneLockSnapHighlightFrame`) and wired it into all 7 drag handlers across `Display.lua`, `Alerts.lua`, `SoulstoneTracker.lua`, and `Rings.lua` (plus `PLAYER_REGEN_DISABLED` cleanup).
 
+### Spin 0.1.29 (Demon Ring Spell Preload & Login Initialization Hardening)
+- **Spell Data Preloading & Event Registration (`OneLock_Rings/Rings.lua`)**:
+  - Renamed `Rings:Initialize()`'s frame from `OneLock_Rings_EventFrame` to `OneLock_Rings_UpdateFrame` to avoid global name collision with `OneLock_Rings/Core.lua`.
+  - Preloaded all Demon spell IDs via `C_Spell.RequestLoadSpellData()` and registered `SPELL_DATA_LOAD_RESULT` and `PLAYER_ALIVE` (plus a `3.0s` `C_Timer.After` fallback) so the Demon Summoning Ring appears reliably on login without requiring an Options toggle.
+
 ### Spin 0.1.28 (Instance Secret-GUID Multi-Target Nameplate Resolution & Dead Unit Cleanup)
 - **Multi-Target Nameplate Key Resolution (`OneLock_Timers/Tracker.lua`)**:
   - Updated `GetSafeUnitKey()` to map `"target"`, `"mouseover"`, and `"focus"` to their active `"nameplate1..40"` token via `UnitIsUnit()` when `UnitGUID()` is a secret value in dungeon combat, preventing multi-target DoTs from collapsing onto `"target"`.

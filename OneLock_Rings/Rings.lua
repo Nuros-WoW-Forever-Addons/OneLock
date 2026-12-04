@@ -1425,17 +1425,31 @@ function Rings:Initialize()
 
     CreateStonesRing()
     CreateDemonsRing()
+
+    -- Preload spell data for all Demon & Stone spells so IsSpellKnownSafe resolves reliably on login
+    if C_Spell and C_Spell.RequestLoadSpellData then
+        local preloadIds = {
+            SPELL_EYE_OF_KILROGG, SPELL_SUMMON_RITUAL, SPELL_SUMMON_IMP,
+            SPELL_SUMMON_VOIDWALKER, SPELL_SUMMON_SUCCUBUS, SPELL_SUMMON_INCUBUS, SPELL_SUMMON_FELHUNTER,
+        }
+        for _, id in ipairs(preloadIds) do
+            pcall(C_Spell.RequestLoadSpellData, id)
+        end
+    end
+
     self:ApplySettings()
 
-    local eventFrame = CreateFrame("Frame", "OneLock_Rings_EventFrame")
+    local eventFrame = CreateFrame("Frame", "OneLock_Rings_UpdateFrame")
     eventFrame:RegisterEvent("PLAYER_LOGIN")
     eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+    eventFrame:RegisterEvent("PLAYER_ALIVE")
     eventFrame:RegisterEvent("BAG_UPDATE")
     eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
     eventFrame:RegisterEvent("SPELL_UPDATE_COOLDOWN")
     eventFrame:RegisterEvent("SPELL_UPDATE_USABLE")
     eventFrame:RegisterEvent("SPELLS_CHANGED")
     eventFrame:RegisterEvent("LEARNED_SPELL_IN_TAB")
+    eventFrame:RegisterEvent("SPELL_DATA_LOAD_RESULT")
     eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
     eventFrame:RegisterEvent("TRADE_SHOW")
     eventFrame:RegisterEvent("TRADE_CLOSED")
@@ -1464,15 +1478,12 @@ function Rings:Initialize()
         elseif event == "TRADE_CLOSED" or event == "TRADE_REQUEST_CANCEL" then
             pendingHealthstoneTrade = nil
             return
-        elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+        elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_ALIVE" then
             Rings:ApplySettings()
             if C_Timer and C_Timer.After then
-                C_Timer.After(0.5, function()
-                    Rings:ApplySettings()
-                end)
-                C_Timer.After(1.5, function()
-                    Rings:ApplySettings()
-                end)
+                C_Timer.After(0.5, function() Rings:ApplySettings() end)
+                C_Timer.After(1.5, function() Rings:ApplySettings() end)
+                C_Timer.After(3.0, function() Rings:ApplySettings() end)
             end
             return
         end
