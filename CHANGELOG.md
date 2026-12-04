@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Foreign Warlock DoT Isolation (`OneLock_Timers/Tracker.lua`)**:
+  - Updated `ForEachUnitDebuff()` to query `C_UnitAuras.GetAuraDataByIndex(unit, i, "HARMFUL|PLAYER")` first and guarded `UnitIsUnit()` checks against secret booleans, preventing DoTs from nearby ungrouped Warlocks from appearing in your timers.
+
+### Fixed
 - **Demon Summoning Ring Login Visibility (`OneLock_Rings/Rings.lua`)**:
   - Renamed `OneLock_Rings_UpdateFrame` to eliminate the global frame name collision with `OneLock_Rings/Core.lua`.
   - Added `C_Spell.RequestLoadSpellData()` preloading for all Demon Summoning spells along with `SPELL_DATA_LOAD_RESULT` and `PLAYER_ALIVE` event handling so the Demons Ring always appears on login without toggling Options.

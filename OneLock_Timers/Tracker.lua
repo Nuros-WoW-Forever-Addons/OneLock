@@ -198,25 +198,26 @@ local function ForEachUnitDebuff(unit, callback)
         pcall(callback, name, icon, count, duration, expirationTime, sourceUnit, spellId, isPlayerAura)
     end
 
-    -- 1. Modern C_UnitAuras.GetDebuffDataByIndex
-    if C_UnitAuras and C_UnitAuras.GetDebuffDataByIndex then
+    -- 1. Modern C_UnitAuras.GetAuraDataByIndex with strict "HARMFUL|PLAYER" C++ filter
+    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
         local i = 1
         while true do
-            local ok, aura = pcall(C_UnitAuras.GetDebuffDataByIndex, unit, i)
+            local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HARMFUL|PLAYER")
             if not ok or not aura then break end
             local isMine = aura.isFromPlayerOrPlayerPet
             if isMine == nil then isMine = aura.isPlayerAura end
+            if isMine == nil then isMine = true end
             SafeInvoke(aura.name, aura.icon, aura.applications, aura.duration, aura.expirationTime, aura.sourceUnit, aura.spellId, isMine)
             i = i + 1
         end
         return
     end
 
-    -- 2. Modern C_UnitAuras.GetAuraDataByIndex (Harmful)
-    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+    -- 2. Modern C_UnitAuras.GetDebuffDataByIndex fallback
+    if C_UnitAuras and C_UnitAuras.GetDebuffDataByIndex then
         local i = 1
         while true do
-            local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HARMFUL")
+            local ok, aura = pcall(C_UnitAuras.GetDebuffDataByIndex, unit, i)
             if not ok or not aura then break end
             local isMine = aura.isFromPlayerOrPlayerPet
             if isMine == nil then isMine = aura.isPlayerAura end
@@ -329,11 +330,11 @@ local function ScanUnit(unit)
                 isPlayerSource = true
             else
                 local okEq, isEq = pcall(UnitIsUnit, sourceUnit, "player")
-                if okEq and isEq then
+                if okEq and not IsSecret(isEq) and isEq == true then
                     isPlayerSource = true
                 else
                     local okPet, isPet = pcall(UnitIsUnit, sourceUnit, "pet")
-                    if okPet and isPet then
+                    if okPet and not IsSecret(isPet) and isPet == true then
                         isPlayerSource = true
                     end
                 end
