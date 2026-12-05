@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Nightfall / Shadow Trance Proc Alerts (`OneLock_Procs/Alerts.lua`)**:
+  - Expanded buff detection across multiple Shadow Trance / Nightfall IDs (`17941`, `264571`, `108558`), added `C_UnitAuras.GetAuraDataByIndex(..., "HELPFUL")`, added `SPELL_ACTIVATION_OVERLAY_SHOW` fallback trigger, and guarded `UI_ERROR_MESSAGE` against secret strings.
+- **Demon Summoning Ring Login Visibility (`OneLock_Rings/Rings.lua`)**:
+  - Added an automatic `1.0s` spellbook-ready retry loop (up to 15s) after `PLAYER_LOGIN` / `PLAYER_ENTERING_WORLD` until learned demon buttons populate, plus talent/actionbar change listeners.
+
+### Fixed
 - **Foreign Warlock DoT Isolation (`OneLock_Timers/Tracker.lua`)**:
   - Updated `ForEachUnitDebuff()` to query `C_UnitAuras.GetAuraDataByIndex(unit, i, "HARMFUL|PLAYER")` first and guarded `UnitIsUnit()` checks against secret booleans, preventing DoTs from nearby ungrouped Warlocks from appearing in your timers.
 

@@ -9,7 +9,11 @@ local Alerts = {}
 ns.Alerts = Alerts
 
 local SHADOW_TRANCE_ID = 17941
+local SHADOW_TRANCE_IDS = { 17941, 264571, 108558 }
+local SHADOW_TRANCE_NAMES = { "Shadow Trance", "Nightfall" }
 local BACKLASH_ID = 34936
+local BACKLASH_IDS = { 34936, 47283 }
+local BACKLASH_NAMES = { "Backlash" }
 
 local IMMUNITY_SPELLS = {
     [710]  = "Banish",
@@ -310,11 +314,33 @@ local function IsSecret(val)
     return issecretvalue and issecretvalue(val)
 end
 
-local function HasBuff(spellID, spellName)
+local function HasAnyBuff(spellIDs, spellNames)
     if C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then
-        local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, spellID)
-        if ok and aura and not IsSecret(aura) then
-            return true, aura.icon
+        for _, sid in ipairs(spellIDs) do
+            local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, sid)
+            if ok and aura and not IsSecret(aura) then
+                return true, aura.icon
+            end
+        end
+    end
+
+    local idSet = {}
+    for _, sid in ipairs(spellIDs) do idSet[sid] = true end
+    local nameSet = {}
+    for _, sname in ipairs(spellNames) do nameSet[sname] = true end
+
+    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+        local i = 1
+        while true do
+            local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+            if not ok or not aura then break end
+            if not IsSecret(aura.spellId) and aura.spellId and idSet[aura.spellId] then
+                return true, aura.icon
+            end
+            if not IsSecret(aura.name) and aura.name and nameSet[aura.name] then
+                return true, aura.icon
+            end
+            i = i + 1
         end
     end
 
@@ -323,10 +349,10 @@ local function HasBuff(spellID, spellName)
         while true do
             local ok, aura = pcall(C_UnitAuras.GetBuffDataByIndex, "player", i)
             if not ok or not aura then break end
-            if not IsSecret(aura.spellId) and aura.spellId == spellID then
+            if not IsSecret(aura.spellId) and aura.spellId and idSet[aura.spellId] then
                 return true, aura.icon
             end
-            if not IsSecret(aura.name) and aura.name == spellName then
+            if not IsSecret(aura.name) and aura.name and nameSet[aura.name] then
                 return true, aura.icon
             end
             i = i + 1
@@ -338,10 +364,10 @@ local function HasBuff(spellID, spellName)
         while true do
             local ok, name, icon, _, _, _, _, _, _, id = pcall(_G.UnitBuff, "player", i)
             if not ok or not name then break end
-            if not IsSecret(id) and id == spellID then
+            if not IsSecret(id) and id and idSet[id] then
                 return true, icon
             end
-            if not IsSecret(name) and name == spellName then
+            if not IsSecret(name) and name and nameSet[name] then
                 return true, icon
             end
             i = i + 1
@@ -351,27 +377,44 @@ local function HasBuff(spellID, spellName)
     return false, nil
 end
 
+local lastNightfallAlertTime = 0
+local lastBacklashAlertTime = 0
+
+local function FireNightfallAlert(iconOverride)
+    local now = GetTime()
+    if (now - lastNightfallAlertTime) < 1.5 then return end
+    lastNightfallAlertTime = now
+    if ns.db and ns.db.enableNightfall then
+        local _, icon = GetSpellDetails(SHADOW_TRANCE_ID)
+        icon = iconOverride or icon or "Interface\\Icons\\Spell_Shadow_Twilight"
+        ShowAlert("|cffffd100SHADOW TRANCE!|r", "Instant Shadow Bolt Ready", icon, { r = 0.8, g = 0.4, b = 1.0 }, (SOUNDKIT and SOUNDKIT.ALARM_CLOCK_WARNING_3) or 8959)
+        ns:Log("INFO", "Alerts", "Proc detected: Shadow Trance (Nightfall)")
+    end
+end
+
+local function FireBacklashAlert(iconOverride)
+    local now = GetTime()
+    if (now - lastBacklashAlertTime) < 1.5 then return end
+    lastBacklashAlertTime = now
+    if ns.db and ns.db.enableBacklash then
+        local _, icon = GetSpellDetails(BACKLASH_ID)
+        icon = iconOverride or icon or "Interface\\Icons\\Spell_Fire_PlayingWithFire"
+        ShowAlert("|cffff8800BACKLASH!|r", "Instant Shadow Bolt / Incinerate Ready", icon, { r = 1.0, g = 0.5, b = 0.0 }, (SOUNDKIT and SOUNDKIT.ALARM_CLOCK_WARNING_3) or 8959)
+        ns:Log("INFO", "Alerts", "Proc detected: Backlash")
+    end
+end
+
 local function CheckPlayerBuffs()
-    local hasShadowTrance, stIcon = HasBuff(SHADOW_TRANCE_ID, "Shadow Trance")
-    local hasBacklash, blIcon = HasBuff(BACKLASH_ID, "Backlash")
+    local hasShadowTrance, stIcon = HasAnyBuff(SHADOW_TRANCE_IDS, SHADOW_TRANCE_NAMES)
+    local hasBacklash, blIcon = HasAnyBuff(BACKLASH_IDS, BACKLASH_NAMES)
 
     if hasShadowTrance and not hadShadowTrance then
-        if ns.db and ns.db.enableNightfall then
-            local _, icon = GetSpellDetails(SHADOW_TRANCE_ID)
-            icon = stIcon or icon or "Interface\\Icons\\Spell_Shadow_Twilight"
-            ShowAlert("|cffffd100SHADOW TRANCE!|r", "Instant Shadow Bolt Ready", icon, { r = 0.8, g = 0.4, b = 1.0 }, (SOUNDKIT and SOUNDKIT.ALARM_CLOCK_WARNING_3) or 8959)
-            ns:Log("INFO", "Alerts", "Proc detected: Shadow Trance (Nightfall)")
-        end
+        FireNightfallAlert(stIcon)
     end
     hadShadowTrance = hasShadowTrance
 
     if hasBacklash and not hadBacklash then
-        if ns.db and ns.db.enableBacklash then
-            local _, icon = GetSpellDetails(BACKLASH_ID)
-            icon = blIcon or icon or "Interface\\Icons\\Spell_Fire_PlayingWithFire"
-            ShowAlert("|cffff8800BACKLASH!|r", "Instant Shadow Bolt / Incinerate Ready", icon, { r = 1.0, g = 0.5, b = 0.0 }, (SOUNDKIT and SOUNDKIT.ALARM_CLOCK_WARNING_3) or 8959)
-            ns:Log("INFO", "Alerts", "Proc detected: Backlash")
-        end
+        FireBacklashAlert(blIcon)
     end
     hadBacklash = hasBacklash
 end
@@ -390,13 +433,14 @@ local function OnSpellcastSent(unit, target, castGUID, spellID)
 end
 
 local function OnUIErrorMessage(errorType, message)
-    if not message or not ns.db or not ns.db.enableImmunityAlert then return end
+    if not message or IsSecret(message) or not ns.db or not ns.db.enableImmunityAlert then return end
 
     local now = GetTime()
     if (now - lastCastTime) <= 1.5 and lastCastSpellName then
         local lower = message:lower()
         if lower:find("immune") then
             local targetName = UnitName("target") or "Target"
+            if IsSecret(targetName) then targetName = "Target" end
             local _, icon = GetSpellDetails(5782)
             ShowAlert(string.format("|cffff2222%s IMMUNE!|r", lastCastSpellName:upper()), string.format("%s is immune to %s", targetName, lastCastSpellName), icon or "Interface\\Icons\\Spell_Shadow_Possession", { r = 1.0, g = 0.1, b = 0.1 }, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959)
             ns:Log("WARN", "Alerts", string.format("CC Immunity: %s on %s", lastCastSpellName, targetName))
@@ -427,10 +471,20 @@ function Alerts:Initialize()
     eventFrame:RegisterEvent("UNIT_AURA")
     eventFrame:RegisterEvent("CURRENT_SPELL_CAST_CHANGED")
     eventFrame:RegisterEvent("UI_ERROR_MESSAGE")
+    pcall(eventFrame.RegisterEvent, eventFrame, "SPELL_ACTIVATION_OVERLAY_SHOW")
 
     eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
         if event == "UNIT_AURA" and arg1 == "player" then
             CheckPlayerBuffs()
+        elseif event == "SPELL_ACTIVATION_OVERLAY_SHOW" then
+            local spellID = arg1
+            if spellID and not IsSecret(spellID) then
+                if spellID == 686 or spellID == 17941 or spellID == 264571 or spellID == 108558 then
+                    FireNightfallAlert()
+                elseif spellID == 29722 or spellID == 34936 or spellID == 47283 then
+                    FireBacklashAlert()
+                end
+            end
         elseif event == "CURRENT_SPELL_CAST_CHANGED" then
             -- Check target spellcasting status
         elseif event == "UI_ERROR_MESSAGE" then

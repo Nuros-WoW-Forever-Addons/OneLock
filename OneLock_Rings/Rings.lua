@@ -1454,6 +1454,26 @@ function Rings:Initialize()
     eventFrame:RegisterEvent("TRADE_SHOW")
     eventFrame:RegisterEvent("TRADE_CLOSED")
     eventFrame:RegisterEvent("TRADE_REQUEST_CANCEL")
+    pcall(eventFrame.RegisterEvent, eventFrame, "PLAYER_TALENT_UPDATE")
+    pcall(eventFrame.RegisterEvent, eventFrame, "TRAIT_CONFIG_UPDATED")
+    pcall(eventFrame.RegisterEvent, eventFrame, "ACTIONBAR_SLOT_CHANGED")
+
+    local function ScheduleDemonSyncRetry(attempt)
+        if not (C_Timer and C_Timer.After) or attempt > 15 then return end
+        C_Timer.After(1.0, function()
+            Rings:ApplySettings()
+            local anyShown = false
+            for _, b in pairs(demonsButtons) do
+                if b and b.IsShown and b:IsShown() then
+                    anyShown = true
+                    break
+                end
+            end
+            if not anyShown and ns.db and ns.db.showDemonsRing then
+                ScheduleDemonSyncRetry(attempt + 1)
+            end
+        end)
+    end
 
     eventFrame:SetScript("OnEvent", function(self, event)
         if event == "TRADE_SHOW" then
@@ -1480,11 +1500,7 @@ function Rings:Initialize()
             return
         elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_ALIVE" then
             Rings:ApplySettings()
-            if C_Timer and C_Timer.After then
-                C_Timer.After(0.5, function() Rings:ApplySettings() end)
-                C_Timer.After(1.5, function() Rings:ApplySettings() end)
-                C_Timer.After(3.0, function() Rings:ApplySettings() end)
-            end
+            ScheduleDemonSyncRetry(1)
             return
         end
         Rings:UpdateStones()

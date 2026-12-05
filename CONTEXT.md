@@ -217,6 +217,14 @@ When picking up development on this addon:
 - Updated `SnapAnchorToGrid(anchor)` in `OneLock_Timers/Core.lua` to test all 4 corners and Center against the center-anchored grid and always save resulting coordinates as `TOPLEFT` with 2-decimal precision.
 - Added `StartSnapDragTracking(anchor)` / `StopSnapDragTracking()` (`OneLockSnapHighlightFrame`) and wired it into all 7 drag handlers across `Display.lua`, `Alerts.lua`, `SoulstoneTracker.lua`, and `Rings.lua` (plus `PLAYER_REGEN_DISABLED` cleanup).
 
+### Spin 0.1.31 (Nightfall Proc Detection Hardening & Demon Ring Login Retry)
+- **Nightfall / Backlash Proc Detection (`OneLock_Procs/Alerts.lua`)**:
+  - Expanded `HasAnyBuff()` to check all Shadow Trance / Nightfall spell IDs (`17941`, `264571`, `108558`) and names (`"Shadow Trance"`, `"Nightfall"`), plus `C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")`.
+  - Registered `SPELL_ACTIVATION_OVERLAY_SHOW` as a secondary proc trigger with 1.5s deduplication (`FireNightfallAlert` / `FireBacklashAlert`).
+  - Guarded `OnUIErrorMessage()` against secret strings on error messages and target names.
+- **Demon Ring Spellbook-Ready Retry (`OneLock_Rings/Rings.lua`)**:
+  - Added `ScheduleDemonSyncRetry()` (up to 15 1-second retries after login/zone-in until at least one learned demon button is visible) plus `PLAYER_TALENT_UPDATE`, `TRAIT_CONFIG_UPDATED`, and `ACTIONBAR_SLOT_CHANGED` listeners.
+
 ### Spin 0.1.30 (Strict Player-Only Debuff Filtering via `HARMFUL|PLAYER`)
 - **Foreign Warlock DoT Isolation (`OneLock_Timers/Tracker.lua`)**:
   - Prioritized `C_UnitAuras.GetAuraDataByIndex(unit, i, "HARMFUL|PLAYER")` in `ForEachUnitDebuff()` so the WoW engine filters out foreign debuffs at the C++ level.
