@@ -217,6 +217,11 @@ When picking up development on this addon:
 - Updated `SnapAnchorToGrid(anchor)` in `OneLock_Timers/Core.lua` to test all 4 corners and Center against the center-anchored grid and always save resulting coordinates as `TOPLEFT` with 2-decimal precision.
 - Added `StartSnapDragTracking(anchor)` / `StopSnapDragTracking()` (`OneLockSnapHighlightFrame`) and wired it into all 7 drag handlers across `Display.lua`, `Alerts.lua`, `SoulstoneTracker.lua`, and `Rings.lua` (plus `PLAYER_REGEN_DISABLED` cleanup).
 
+### Spin 0.1.33 (In-Combat Nightfall Glow & Instant CastTime Detection)
+- **In-Combat Nightfall / Shadow Trance Detection (`OneLock_Procs/Alerts.lua`)**:
+  - Added `SPELL_ACTIVATION_OVERLAY_GLOW_SHOW` and `SPELL_UPDATE_USABLE` listeners across all Shadow Bolt rank IDs (`686..27209`).
+  - Added `HasShadowBoltInstantProc()` checking `C_SpellActivationOverlay.IsSpellOverlayed()` and `C_Spell.GetSpellInfo(686).castTime == 0` so Nightfall procs trigger immediately during combat even when `C_UnitAuras` player buffs are suppressed/deferred until combat ends.
+
 ### Spin 0.1.32 (Secret-Safe Nightfall Proc Detection & Combat Text Fallback)
 - **Nightfall / Backlash Proc Detection (`OneLock_Procs/Alerts.lua`)**:
   - Fixed `HasAnyBuff()` so a non-nil `C_UnitAuras.GetPlayerAuraBySpellID()` or `C_UnitAuras.GetAuraDataBySpellName()` result still counts as an active proc even when the returned `AuraData` is flagged as a secret value in combat (safely skipping `aura.icon` reads when secret).

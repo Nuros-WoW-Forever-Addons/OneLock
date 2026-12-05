@@ -11,6 +11,9 @@ ns.Alerts = Alerts
 local SHADOW_TRANCE_ID = 17941
 local SHADOW_TRANCE_IDS = { 17941, 264571, 108558 }
 local SHADOW_TRANCE_NAMES = { "Shadow Trance", "Nightfall" }
+local SHADOW_BOLT_IDS = { 686, 695, 705, 1088, 1106, 7641, 11659, 11660, 11661, 25307, 27209 }
+local SHADOW_BOLT_SET = {}
+for _, id in ipairs(SHADOW_BOLT_IDS) do SHADOW_BOLT_SET[id] = true end
 local BACKLASH_ID = 34936
 local BACKLASH_IDS = { 34936, 47283 }
 local BACKLASH_NAMES = { "Backlash" }
@@ -423,9 +426,42 @@ local function FireBacklashAlert(iconOverride)
     end
 end
 
+local function HasShadowBoltInstantProc()
+    if C_SpellActivationOverlay and C_SpellActivationOverlay.IsSpellOverlayed then
+        for _, sid in ipairs(SHADOW_BOLT_IDS) do
+            local ok, overlayed = pcall(C_SpellActivationOverlay.IsSpellOverlayed, sid)
+            if ok and not IsSecret(overlayed) and overlayed == true then
+                return true
+            end
+        end
+    elseif _G.IsSpellOverlayed then
+        for _, sid in ipairs(SHADOW_BOLT_IDS) do
+            local ok, overlayed = pcall(_G.IsSpellOverlayed, sid)
+            if ok and not IsSecret(overlayed) and overlayed == true then
+                return true
+            end
+        end
+    end
+
+    if C_Spell and C_Spell.GetSpellInfo then
+        local ok, info = pcall(C_Spell.GetSpellInfo, 686)
+        if ok and info and type(info) == "table" and info.castTime ~= nil and not IsSecret(info.castTime) and info.castTime == 0 then
+            return true
+        end
+    end
+
+    return false
+end
+
 local function CheckPlayerBuffs()
     local hasShadowTrance, stIcon = HasAnyBuff(SHADOW_TRANCE_IDS, SHADOW_TRANCE_NAMES)
     local hasBacklash, blIcon = HasAnyBuff(BACKLASH_IDS, BACKLASH_NAMES)
+
+    if not hasShadowTrance and not hasBacklash then
+        if HasShadowBoltInstantProc() then
+            hasShadowTrance = true
+        end
+    end
 
     if hasShadowTrance and not hadShadowTrance then
         FireNightfallAlert(stIcon)
@@ -488,19 +524,21 @@ function Alerts:Initialize()
 
     local eventFrame = CreateFrame("Frame", "OneLock_Procs_AlertsFrame")
     eventFrame:RegisterEvent("UNIT_AURA")
+    eventFrame:RegisterEvent("SPELL_UPDATE_USABLE")
     eventFrame:RegisterEvent("CURRENT_SPELL_CAST_CHANGED")
     eventFrame:RegisterEvent("UI_ERROR_MESSAGE")
     pcall(eventFrame.RegisterEvent, eventFrame, "SPELL_ACTIVATION_OVERLAY_SHOW")
+    pcall(eventFrame.RegisterEvent, eventFrame, "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW")
     pcall(eventFrame.RegisterEvent, eventFrame, "COMBAT_TEXT_UPDATE")
     pcall(eventFrame.RegisterEvent, eventFrame, "CHAT_MSG_SPELL_PERIODIC_SELF_BUFFS")
 
     eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
-        if event == "UNIT_AURA" and arg1 == "player" then
+        if (event == "UNIT_AURA" and arg1 == "player") or event == "SPELL_UPDATE_USABLE" then
             CheckPlayerBuffs()
-        elseif event == "SPELL_ACTIVATION_OVERLAY_SHOW" then
+        elseif event == "SPELL_ACTIVATION_OVERLAY_SHOW" or event == "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW" then
             local spellID = arg1
             if spellID and not IsSecret(spellID) then
-                if spellID == 686 or spellID == 17941 or spellID == 264571 or spellID == 108558 then
+                if SHADOW_BOLT_SET[spellID] or spellID == 17941 or spellID == 264571 or spellID == 108558 then
                     FireNightfallAlert()
                 elseif spellID == 29722 or spellID == 34936 or spellID == 47283 then
                     FireBacklashAlert()

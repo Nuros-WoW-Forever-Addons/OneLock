@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **In-Combat Nightfall Proc Detection (`OneLock_Procs/Alerts.lua`)**:
+  - Added `SPELL_ACTIVATION_OVERLAY_GLOW_SHOW`, `SPELL_UPDATE_USABLE`, `C_SpellActivationOverlay.IsSpellOverlayed()`, and `C_Spell.GetSpellInfo(686).castTime == 0` detection across all Shadow Bolt ranks so Nightfall triggers immediately during combat rather than waiting for combat to end.
+
+### Fixed
 - **Nightfall / Shadow Trance Combat Proc Detection (`OneLock_Procs/Alerts.lua`)**:
   - Fixed `HasAnyBuff()` rejecting `C_UnitAuras.GetPlayerAuraBySpellID()` when the returned `AuraData` is flagged secret in combat, added `C_UnitAuras.GetAuraDataBySpellName()`, and added `COMBAT_TEXT_UPDATE` (`AURA_START`) and `CHAT_MSG_SPELL_PERIODIC_SELF_BUFFS` listeners.
 
