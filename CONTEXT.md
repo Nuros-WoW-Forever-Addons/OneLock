@@ -217,6 +217,11 @@ When picking up development on this addon:
 - Updated `SnapAnchorToGrid(anchor)` in `OneLock_Timers/Core.lua` to test all 4 corners and Center against the center-anchored grid and always save resulting coordinates as `TOPLEFT` with 2-decimal precision.
 - Added `StartSnapDragTracking(anchor)` / `StopSnapDragTracking()` (`OneLockSnapHighlightFrame`) and wired it into all 7 drag handlers across `Display.lua`, `Alerts.lua`, `SoulstoneTracker.lua`, and `Rings.lua` (plus `PLAYER_REGEN_DISABLED` cleanup).
 
+### Spin 0.1.32 (Secret-Safe Nightfall Proc Detection & Combat Text Fallback)
+- **Nightfall / Backlash Proc Detection (`OneLock_Procs/Alerts.lua`)**:
+  - Fixed `HasAnyBuff()` so a non-nil `C_UnitAuras.GetPlayerAuraBySpellID()` or `C_UnitAuras.GetAuraDataBySpellName()` result still counts as an active proc even when the returned `AuraData` is flagged as a secret value in combat (safely skipping `aura.icon` reads when secret).
+  - Added `COMBAT_TEXT_UPDATE` (`AURA_START`) and `CHAT_MSG_SPELL_PERIODIC_SELF_BUFFS` as additional proc listeners with 1.5s deduplication.
+
 ### Spin 0.1.31 (Nightfall Proc Detection Hardening & Demon Ring Login Retry)
 - **Nightfall / Backlash Proc Detection (`OneLock_Procs/Alerts.lua`)**:
   - Expanded `HasAnyBuff()` to check all Shadow Trance / Nightfall spell IDs (`17941`, `264571`, `108558`) and names (`"Shadow Trance"`, `"Nightfall"`), plus `C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")`.

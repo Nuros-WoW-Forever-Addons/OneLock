@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Nightfall / Shadow Trance Combat Proc Detection (`OneLock_Procs/Alerts.lua`)**:
+  - Fixed `HasAnyBuff()` rejecting `C_UnitAuras.GetPlayerAuraBySpellID()` when the returned `AuraData` is flagged secret in combat, added `C_UnitAuras.GetAuraDataBySpellName()`, and added `COMBAT_TEXT_UPDATE` (`AURA_START`) and `CHAT_MSG_SPELL_PERIODIC_SELF_BUFFS` listeners.
+
+### Fixed
 - **Nightfall / Shadow Trance Proc Alerts (`OneLock_Procs/Alerts.lua`)**:
   - Expanded buff detection across multiple Shadow Trance / Nightfall IDs (`17941`, `264571`, `108558`), added `C_UnitAuras.GetAuraDataByIndex(..., "HELPFUL")`, added `SPELL_ACTIVATION_OVERLAY_SHOW` fallback trigger, and guarded `UI_ERROR_MESSAGE` against secret strings.
 - **Demon Summoning Ring Login Visibility (`OneLock_Rings/Rings.lua`)**:

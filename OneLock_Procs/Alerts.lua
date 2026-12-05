@@ -314,12 +314,31 @@ local function IsSecret(val)
     return issecretvalue and issecretvalue(val)
 end
 
+local function ExtractAuraIcon(aura)
+    if aura and not IsSecret(aura) and type(aura) == "table" then
+        local icon = aura.icon
+        if icon and not IsSecret(icon) then
+            return icon
+        end
+    end
+    return nil
+end
+
 local function HasAnyBuff(spellIDs, spellNames)
     if C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then
         for _, sid in ipairs(spellIDs) do
             local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, sid)
-            if ok and aura and not IsSecret(aura) then
-                return true, aura.icon
+            if ok and aura ~= nil then
+                return true, ExtractAuraIcon(aura)
+            end
+        end
+    end
+
+    if C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName then
+        for _, sname in ipairs(spellNames) do
+            local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", sname, "HELPFUL")
+            if ok and aura ~= nil then
+                return true, ExtractAuraIcon(aura)
             end
         end
     end
@@ -472,6 +491,8 @@ function Alerts:Initialize()
     eventFrame:RegisterEvent("CURRENT_SPELL_CAST_CHANGED")
     eventFrame:RegisterEvent("UI_ERROR_MESSAGE")
     pcall(eventFrame.RegisterEvent, eventFrame, "SPELL_ACTIVATION_OVERLAY_SHOW")
+    pcall(eventFrame.RegisterEvent, eventFrame, "COMBAT_TEXT_UPDATE")
+    pcall(eventFrame.RegisterEvent, eventFrame, "CHAT_MSG_SPELL_PERIODIC_SELF_BUFFS")
 
     eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2, arg3, arg4)
         if event == "UNIT_AURA" and arg1 == "player" then
@@ -482,6 +503,28 @@ function Alerts:Initialize()
                 if spellID == 686 or spellID == 17941 or spellID == 264571 or spellID == 108558 then
                     FireNightfallAlert()
                 elseif spellID == 29722 or spellID == 34936 or spellID == 47283 then
+                    FireBacklashAlert()
+                end
+            end
+        elseif event == "COMBAT_TEXT_UPDATE" then
+            local msgType, auraName = arg1, arg2
+            if not msgType and _G.GetCurrentCombatTextEventInfo then
+                local ok, t, n = pcall(_G.GetCurrentCombatTextEventInfo)
+                if ok then msgType, auraName = t, n end
+            end
+            if msgType and not IsSecret(msgType) and msgType == "AURA_START" and auraName and not IsSecret(auraName) then
+                if auraName == "Shadow Trance" or auraName == "Nightfall" then
+                    FireNightfallAlert()
+                elseif auraName == "Backlash" then
+                    FireBacklashAlert()
+                end
+            end
+        elseif event == "CHAT_MSG_SPELL_PERIODIC_SELF_BUFFS" then
+            local msg = arg1
+            if msg and not IsSecret(msg) then
+                if msg:find("Shadow Trance", 1, true) or msg:find("Nightfall", 1, true) then
+                    FireNightfallAlert()
+                elseif msg:find("Backlash", 1, true) then
                     FireBacklashAlert()
                 end
             end
